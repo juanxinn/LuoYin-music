@@ -135,7 +135,7 @@ android {
     namespace "cn.toside.music.mobile"
     defaultConfig {
         // 保留上游 Java namespace，独立 applicationId 允许与 LX Music 共存。
-        applicationId "io.github.nshpiter.qmusic.mobile"
+        applicationId "com.xxxsc.luoyin"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode verCode
@@ -187,7 +187,6 @@ android {
         standalone {
             // 可直接侧载的本地测试包：内置 JS bundle，但仍使用 debug keystore。
             initWith release
-            applicationIdSuffix ".preview"
             debuggable false
             minifyEnabled true
             signingConfig signingConfigs.debug

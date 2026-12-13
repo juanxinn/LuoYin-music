@@ -14,7 +14,7 @@
 
 ## 下载与安装
 
-1. 打开[夸克网盘分享页](https://pan.quark.cn/s/cc60bee39479)，先转存再下载 `Luoyin-v0.1.4-arm64.apk`。
+1. 打开[夸克网盘分享页](https://pan.quark.cn/s/cc60bee39479)，先转存再下载 `Luoyin-v0.1.6-arm64.apk`。
 2. 多数手机选择 arm64 包；安装失败时改用 universal 包。
 3. 可以覆盖安装此前的落音预览版，本地数据和登录状态保留。
 
@@ -42,7 +42,7 @@
 - [酷狗封面与安全验证](./doc/kugou-artwork-verification.md)
 - [iOS 适配状态](./doc/ios-support.md)：目前没有可用的 iOS 安装包
 
-应用 ID 为 `io.github.nshpiter.qmusic.mobile`，可与上游 LX Music Mobile 共存。项目使用 React Native，桌面端在独立的 `win` 分支维护，两端通过兼容的数据格式协作。
+应用 ID 为 `com.xxxsc.luoyin`，可与上游 LX Music Mobile 共存。项目使用 React Native，桌面端在独立的 `win` 分支维护，两端通过兼容的数据格式协作。
 
 ## 反馈与许可
 
