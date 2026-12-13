@@ -14,7 +14,7 @@
 
 ## 下载与安装
 
-1. 打开[夸克网盘分享页](https://pan.quark.cn/s/cc60bee39479)，先转存再下载 `Luoyin-v0.1.6-arm64.apk`。
+1. 打开[夸克网盘分享页](https://pan.quark.cn/s/cc60bee39479)，先转存再下载 `Luoyin-v0.2.2-arm64.apk`。
 2. 多数手机选择 arm64 包；安装失败时改用 universal 包。
 3. 可以覆盖安装此前的落音预览版，本地数据和登录状态保留。
 
