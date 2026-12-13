@@ -12,6 +12,7 @@ import LiquidGlass from './Theme/LiquidGlass'
 import BlurLevel from './Theme/BlurLevel'
 import PerformanceMode from './Theme/PerformanceMode'
 import HideNavigationBar from './Theme/HideNavigationBar'
+import UnifiedBottomNav from './Theme/UnifiedBottomNav'
 import IsFontShadow from './Theme/IsFontShadow'
 import { useI18n } from '@/lang'
 
@@ -22,7 +23,7 @@ export default () => {
     <Section title={t('setting_group_presets')} description={t('setting_group_presets_tip')}><StylePresets /></Section>
     <Section title={t('setting_group_color')}><IsAutoTheme /><Theme /><IsHideBgDark /><IsDynamicBg /></Section>
     <Section title={t('setting_group_effects')}><LiquidGlass /><BlurLevel /><PerformanceMode /><PredictiveBack /></Section>
-    <Section title={t('setting_group_layout')}><DisplayMode /><LargeScreenNavigation /><HideNavigationBar /></Section>
+    <Section title={t('setting_group_layout')}><DisplayMode /><UnifiedBottomNav /><LargeScreenNavigation /><HideNavigationBar /></Section>
     <Section title={t('setting_group_text')}><FontSize /><IsFontShadow /></Section>
   </>
 }

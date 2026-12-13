@@ -1,6 +1,7 @@
 import Content from './Content'
 import PlayerBar from '@/components/player/PlayerBar'
 import BottomNav from './BottomNav'
+import SplitBottomNav from './SplitBottomNav'
 import { useCallback, useState } from 'react'
 import { type LayoutChangeEvent, StyleSheet, TextInput, View } from 'react-native'
 import { DockInsetContext } from '@/components/common/DockInset'
@@ -10,6 +11,7 @@ import FloatingNav from './FloatingNav'
 import { useKeyboard } from '@/utils/hooks'
 import { useTheme } from '@/store/theme/hook'
 import { useStableNavigationBarHeight } from '@/store/common/hook'
+import { useSettingValue } from '@/store/setting/hook'
 
 export default () => {
   const [dockHeight, setDockHeight] = useState(0)
@@ -17,6 +19,7 @@ export default () => {
   const { wide, navigationPosition } = useAdaptiveLayout()
   const { keyboardShown } = useKeyboard()
   const navBarHeight = useStableNavigationBarHeight()
+  const unifiedBottomNav = useSettingValue('common.unifiedBottomNav')
   const theme = useTheme()
   // 窗口随键盘缩放时，贴底的播放条和导航会被顶到键盘上方遮住搜索结果。
   const hideDock = !wide && keyboardShown
@@ -73,7 +76,7 @@ export default () => {
               />
             ) : null}
             <PlayerBar isHome />
-            {navigationPosition == 'bottom' ? <BottomNav /> : null}
+            {navigationPosition == 'bottom' ? (unifiedBottomNav ? <BottomNav /> : <SplitBottomNav />) : null}
           </View>
           {navigationPosition == 'floating' ? <FloatingNav bottomInset={dockHeight} /> : null}
         </View>

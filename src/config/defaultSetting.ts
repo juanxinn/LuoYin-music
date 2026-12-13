@@ -23,6 +23,7 @@ const defaultSetting: LX.AppSetting = {
   'common.displayMode': 'auto',
   'common.largeScreenNavigation': 'left',
   'common.floatingNavigation': false,
+  'common.unifiedBottomNav': false,
   'common.floatingNavigationSide': 'right',
   'common.floatingNavigationOffset': 0.5,
   'common.floatingNavigationAutoCollapse': false,

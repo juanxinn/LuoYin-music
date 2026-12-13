@@ -1288,5 +1288,7 @@
   "search_radar_empty": "No radar picks right now. Try again later.",
   "search_radar_failed": "Failed to load radar picks",
   "version_btn_download_page": "Quark Drive",
-  "version_tip_quark": "Tap “Quark Drive” to open the share page in your browser. Save it to your drive, then download and install the APK."
+  "version_tip_quark": "Tap “Quark Drive” to open the share page in your browser. Save it to your drive, then download and install the APK.",
+  "setting_unified_bottom_nav": "Unified bottom bar",
+  "setting_unified_bottom_nav_hint": "Turn off for the split floating bar; turn on to restore the original full-width bar."
 }
