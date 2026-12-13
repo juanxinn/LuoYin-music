@@ -82,3 +82,9 @@ buck-out/
 *.apk
 *.aab
 /releases/
+
+# 本地工具与 WorkBuddy 数据（安卓主分支）
+/.tools/
+/.workbuddy/
+/.sync/
+/.vscode/
