@@ -49,6 +49,9 @@ export const getUpdateVersion = async(request: Request, platform: 'desktop' | 'a
         }
       }
     } catch {}
+    // 清单未上传或网络不可用时不要误报更新失败，按当前版本视为最新。
+    const current = process.versions.app
+    if (validVersion(current)) return { version: current, desc: '', history: [] }
   }
   const path = platform == 'android' ? 'mobile-version.json' : 'version.json'
   const urls = [
