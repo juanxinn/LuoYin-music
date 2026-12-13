@@ -27,7 +27,8 @@ export default memo(() => {
   const standaloneReturn = useStandaloneSettingReturn()
   const resolvedActiveId = activeId == 'nav_setting' && standaloneReturn ? standaloneReturn : activeId
   const activeNavId = resolvedActiveId == 'download' || resolvedActiveId == 'nav_setting' ? 'nav_love' : resolvedActiveId
-  const index = Math.max(0, NAV_ITEMS.findIndex(item => item.id == activeNavId))
+  const index = NAV_ITEMS.findIndex(item => item.id == activeNavId)
+  const activeIndex = Math.max(0, index)
   const searchActive = resolvedActiveId == 'nav_search'
   const [width, setWidth] = useState(0)
   const slide = useRef(new Animated.Value(0)).current
@@ -37,7 +38,7 @@ export default memo(() => {
   const barHeight = isCar ? 72 : 62
 
   useEffect(() => {
-    const target = index * cellWidth
+    const target = activeIndex * cellWidth
     if (!cellWidth) return
     if (!measured.current) {
       measured.current = true
@@ -56,7 +57,7 @@ export default memo(() => {
       useNativeDriver: true,
       isInteraction: false,
     }).start()
-  }, [cellWidth, index, motion, slide])
+  }, [activeIndex, cellWidth, motion, slide])
 
   return (
     <View style={styles.row}>
@@ -65,7 +66,7 @@ export default memo(() => {
         style={[styles.pill, { minHeight: barHeight }]}
         onLayout={event => { setWidth(event.nativeEvent.layout.width) }}
       >
-        {cellWidth > 0 ? (
+        {cellWidth > 0 && index >= 0 ? (
           <Animated.View
             pointerEvents="none"
             style={[
