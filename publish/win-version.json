@@ -2,9 +2,9 @@
   "schema": 1,
   "platform": "windows",
   "channel": "stable",
-  "version": "0.4.49",
-  "minVersion": "0.4.49",
+  "version": "0.2.2",
+  "minVersion": "0.2.2",
   "downloadUrl": "https://pan.quark.cn/s/cc60bee39479",
-  "notes": "Windows 版本尚未单独发布，安装包上传后更新此文件并提升 version。",
+  "notes": "桌面端品牌与版权统一为落音\n图标、关于页、许可协议与更新链接切换到落音仓库\n接入远程版本清单，更新统一走夸克网盘",
   "publishedAt": "2026-12-13T22:30:00+08:00"
 }
