@@ -72,12 +72,15 @@ material-modal(:show="versionInfo.showModal" max-width="60%" @close="handleClose
 
     div(:class="$style.footer")
       div(:class="$style.desc")
-        p(v-if="isPackageManagerInstall") 当前安装由 pacman 管理，请从发布页下载新版软件包并使用 pacman 安装。
+        p(v-if="manualDownloadUrl") 新版本通过网盘发布，打开浏览器转存后下载安装。
+        p(v-else-if="isPackageManagerInstall") 当前安装由 pacman 管理，请从发布页下载新版软件包并使用 pacman 安装。
         p(v-else-if="isMac") macOS 版本使用 DMG 手动更新，请下载对应芯片的安装包并替换「应用程序」中的 Q-music。
         p(v-else) 发现有新版本啦，你可以选择自动更新或手动更新。
-        p 手动更新可以去&nbsp;
+        p(v-if="!manualDownloadUrl") 手动更新可以去&nbsp;
           strong.hover.underline(aria-label="点击打开" @click="handleOpenUrl('https://github.com/Nshpiter/Q-music/releases')") 软件发布页
           | 下载。
+        p(v-if="isForceUpdate")
+          strong 当前版本过低，需要先更新后才能继续使用。
         p 若遇到问题可以阅读
           strong.hover.underline(aria-label="点击打开" @click="handleOpenUrl('https://lyswhut.github.io/lx-music-doc/desktop/faq')") 桌面版常见问题
           | 。
@@ -85,10 +88,10 @@ material-modal(:show="versionInfo.showModal" max-width="60%" @close="handleClose
         p(v-if="progress") 当前下载进度：{{ progress }}
         p(v-else) &nbsp;
       div(:class="$style.btns")
-        base-btn(:class="$style.btn2" @click="handleIgnoreClick") {{ isIgnored ? '取消忽略' : '忽略更新该版本' }}
-        base-btn(v-if="isPackageManagerInstall || isMac" :class="$style.btn2" @click="handleOpenUrl('https://github.com/Nshpiter/Q-music/releases')") 打开发布页
+        base-btn(v-if="!isForceUpdate" :class="$style.btn2" @click="handleIgnoreClick") {{ isIgnored ? '取消忽略' : '忽略更新该版本' }}
+        base-btn(v-if="!manualDownloadUrl && (isPackageManagerInstall || isMac)" :class="$style.btn2" @click="handleOpenUrl('https://github.com/Nshpiter/Q-music/releases')") 打开发布页
         base-btn(v-else-if="versionInfo.status == 'downloading'" :class="$style.btn2" disabled) 下载更新中...
-        base-btn(v-else :class="$style.btn2" @click="handleDownloadClick") 下载更新
+        base-btn(v-else :class="$style.btn2" @click="handleDownloadClick") {{ manualDownloadUrl ? '打开网盘下载' : '下载更新' }}
 </template>
 
 <script>
@@ -117,6 +120,13 @@ export default {
     }
   },
   computed: {
+    manualDownloadUrl() {
+      return this.versionInfo.newVersion?.downloadUrl ?? ''
+    },
+    isForceUpdate() {
+      const minVersion = this.versionInfo.newVersion?.minVersion
+      return !!(minVersion && compareVer(this.versionInfo.version, minVersion) < 0)
+    },
     history() {
       if (!this.versionInfo.newVersion?.history) return []
       let arr = []
@@ -146,6 +156,7 @@ export default {
   },
   methods: {
     handleClose() {
+      if (this.isForceUpdate) return
       versionInfo.showModal = false
     },
     handleOpenUrl(url) {
@@ -185,6 +196,11 @@ export default {
       // this.handleClose()
     },
     handleDownloadClick() {
+      if (this.manualDownloadUrl) {
+        void openUrl(this.manualDownloadUrl)
+        versionInfo.showModal = false
+        return
+      }
       if (this.isIgnored) saveIgnoreVersion(this.ignoreVersion = null)
       versionInfo.downloadMessage = '正在准备下载，线路不可用时会自动切换…'
       versionInfo.downloadProgress = null

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "platform": "windows",
+  "channel": "stable",
+  "version": "0.4.49",
+  "minVersion": "0.4.49",
+  "downloadUrl": "https://pan.quark.cn/s/cc60bee39479",
+  "notes": "Windows 版本尚未单独发布，安装包上传后更新此文件并提升 version。",
+  "publishedAt": "2026-12-13T22:30:00+08:00"
+}

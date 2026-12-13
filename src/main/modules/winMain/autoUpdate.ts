@@ -77,6 +77,16 @@ const check = async(shouldDownload: boolean) => {
     report(WIN_MAIN_RENDERER_EVENT_NAME.update_not_available, { version: version.version, releaseNotes: version.desc })
     return
   }
+  // 落音的桌面版安装包由网盘分发，不走 electron-updater 自动下载。
+  if (version.downloadUrl) {
+    report(WIN_MAIN_RENDERER_EVENT_NAME.update_available, {
+      version: version.version,
+      releaseNotes: version.desc,
+      downloadUrl: version.downloadUrl,
+      minVersion: version.minVersion,
+    })
+    return
+  }
   // 当前 Mac DMG 未做 Developer ID 签名/公证，不能交给自动安装器。
   if (isManualInstall()) {
     report(WIN_MAIN_RENDERER_EVENT_NAME.update_available, { version: version.version, releaseNotes: version.desc })

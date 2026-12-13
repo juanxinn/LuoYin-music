@@ -149,15 +149,19 @@ export default () => {
   const rUpdateAvailable = onUpdateAvailable(({ params: info }) => {
     // versionInfo.isDownloading = true
     // console.log(info)
+    const manualInfo = info as typeof info & { downloadUrl?: string, minVersion?: string }
     versionInfo.newVersion = {
       version: info.version,
       desc: info.releaseNotes as string,
       history: [],
+      downloadUrl: manualInfo.downloadUrl,
+      minVersion: manualInfo.minVersion,
     }
     versionInfo.reCheck = false
     versionInfoPromise = null
     versionInfo.isLatest = false
-    if (appSetting['common.tryAutoUpdate'] && !isManualInstall) {
+    if (manualInfo.downloadUrl) versionInfo.status = 'idle'
+    else if (appSetting['common.tryAutoUpdate'] && !isManualInstall) {
       versionInfo.status = 'downloading'
       startUpdateTimeout()
     } else versionInfo.status = 'idle'

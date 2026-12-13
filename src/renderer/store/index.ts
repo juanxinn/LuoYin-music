@@ -110,6 +110,8 @@ export const versionInfo = window.lxData.versionInfo = reactive<{
     version: string
     desc: string
     history?: LX.VersionInfo[]
+    downloadUrl?: string
+    minVersion?: string
   } | null
   showModal: boolean
   isUnknown: boolean

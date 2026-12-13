@@ -20,7 +20,12 @@ export interface UpdateVersion {
   desc: string
   history: Array<{ version: string, desc: string }>
   assets?: ReleaseAsset[]
+  downloadUrl?: string
+  minVersion?: string
 }
+
+/** 落音 Windows 版本清单；GitHub Release 仅作展示，应用以该 JSON 为准。 */
+export const LUOYIN_WIN_FEED = 'https://luoyin.xxxsc.com/win/version.json'
 type Request = (url: string) => Promise<any>
 export const validVersion = (version: unknown): version is string => typeof version == 'string' && /^\d+\.\d+\.\d+$/.test(version)
 export const compareVersions = (a: string, b: string) => {
@@ -31,6 +36,20 @@ export const compareVersions = (a: string, b: string) => {
 }
 
 export const getUpdateVersion = async(request: Request, platform: 'desktop' | 'android'): Promise<UpdateVersion> => {
+  if (platform == 'desktop') {
+    try {
+      const feed = await request(LUOYIN_WIN_FEED)
+      if (feed && validVersion(feed.version) && typeof feed.downloadUrl == 'string' && feed.downloadUrl.startsWith('https://')) {
+        return {
+          version: feed.version,
+          desc: typeof feed.notes == 'string' ? feed.notes : (typeof feed.desc == 'string' ? feed.desc : ''),
+          history: Array.isArray(feed.history) ? feed.history : [],
+          downloadUrl: feed.downloadUrl,
+          minVersion: validVersion(feed.minVersion) ? feed.minVersion : feed.version,
+        }
+      }
+    } catch {}
+  }
   const path = platform == 'android' ? 'mobile-version.json' : 'version.json'
   const urls = [
     'https://api.github.com/repos/Nshpiter/Q-music/releases?per_page=30',
