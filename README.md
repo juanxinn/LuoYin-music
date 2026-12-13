@@ -47,8 +47,6 @@ npm run dev
 npm run build
 ```
 
-发布前请同步 `publish/win-version.json` 的 `version`、`downloadUrl` 和更新说明，并上传到：
-`https://luoyin.xxxsc.com/win/version.json`
 
 ## 反馈与许可
 
