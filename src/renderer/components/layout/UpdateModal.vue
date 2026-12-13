@@ -198,7 +198,7 @@ export default {
     handleDownloadClick() {
       if (this.manualDownloadUrl) {
         void openUrl(this.manualDownloadUrl)
-        versionInfo.showModal = false
+        if (!this.isForceUpdate) versionInfo.showModal = false
         return
       }
       if (this.isIgnored) saveIgnoreVersion(this.ignoreVersion = null)
