@@ -36,7 +36,7 @@ dd
   .gap-top(:class="$style.layoutRow")
     label(for="desktop_layout" :class="$style.layoutLabel") {{ $t('desktop_layout') }}
     select#desktop_layout(:value="appSetting['theme.desktopLayout']" @change="updateSetting({ 'theme.desktopLayout': $event.target.value })")
-      option(value="")落音
+      option(value="") 落音
       option(v-for="name in ['Ark', 'ReLive', 'Elaina', 'MoTheme', 'Microrange', 'Transmission', 'Unbounded']" :key="name" :value="name") {{ name }}
   layout-options(v-if="appSetting['theme.desktopLayout']" :key="appSetting['theme.desktopLayout']" :layout="appSetting['theme.desktopLayout']")
   .gap-top
