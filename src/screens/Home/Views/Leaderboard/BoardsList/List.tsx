@@ -1,0 +1,99 @@
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
+import { View, ScrollView } from 'react-native'
+
+import { createStyle } from '@/utils/tools'
+import { type Position } from './ListMenu'
+import ListItem, { type ListItemProps } from './ListItem'
+import { type BoardItem } from '@/store/leaderboard/state'
+import { useDockInset } from '@/components/common/DockInset'
+
+export interface ListProps {
+  inSheet?: boolean
+  initialList?: BoardItem[]
+  initialActiveId?: string
+  onBoundChange: (listId: string) => void
+  onShowMenu: (info: { listId: string, name: string, index: number }, position: Position) => void
+}
+export interface ListType {
+  setList: (list: BoardItem[], activeId: string) => void
+  hideMenu: () => void
+}
+
+export default forwardRef<ListType, ListProps>(({ inSheet = false, initialList, initialActiveId, onBoundChange, onShowMenu }, ref) => {
+  const dockInset = useDockInset()
+  const [activeId, setActiveId] = useState(initialActiveId ?? '')
+  const [longPressIndex, setLongPressIndex] = useState(-1)
+  const [list, setList] = useState<BoardItem[]>(initialList ?? [])
+
+  useEffect(() => {
+    if (initialList) setList(initialList)
+  }, [initialList])
+
+  useEffect(() => {
+    if (initialActiveId !== undefined) setActiveId(initialActiveId)
+  }, [initialActiveId])
+
+  useImperativeHandle(ref, () => ({
+    setList(list, activeId) {
+      setList(list)
+      setActiveId(activeId)
+    },
+    hideMenu() {
+      setLongPressIndex(-1)
+    },
+  }), [])
+
+  const handleBoundChange = (item: BoardItem) => {
+    setActiveId(item.id)
+    onBoundChange(item.id)
+  }
+
+  const handleShowMenu: ListItemProps['onShowMenu'] = (listId, name, index, position: Position) => {
+    setLongPressIndex(index)
+    onShowMenu({ listId, name, index }, position)
+  }
+
+  return (
+    <ScrollView
+      style={inSheet ? styles.sheetScroll : styles.scrollView}
+      contentContainerStyle={inSheet ? styles.sheetContent : { paddingBottom: dockInset }}
+      keyboardShouldPersistTaps={'always'}
+    >
+      <View>
+        {
+          list.map((item, index) => {
+            return (
+              <ListItem
+                key={item.id}
+                item={item}
+                index={index}
+                longPressIndex={longPressIndex}
+                activeId={activeId}
+                onShowMenu={handleShowMenu}
+                onBoundChange={handleBoundChange}
+              />
+            )
+          })
+        }
+      </View>
+    </ScrollView>
+  )
+})
+
+
+const styles = createStyle({
+  scrollView: {
+    flex: 1,
+    flexShrink: 1,
+  },
+  sheetScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  sheetContent: {
+    paddingHorizontal: 2,
+    paddingTop: 6,
+    paddingBottom: 8,
+  },
+})
+
