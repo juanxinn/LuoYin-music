@@ -1,4 +1,4 @@
-// 目录 slug 由 BetterNCM 定义。设置跳转只引用 Q-music 内置控件。
+// 目录 slug 由 BetterNCM 定义。设置跳转只引用落音内置控件。
 const groups = [
   ['SettingBasic', 'desktop_layout', ['ark-theme', 'elaina-theme', 'microrange', 'motheme', 'relive-theme', 'transmission', 'unbounded']],
   ['SettingBasic', 'basic_theme', ['light-dark-theme-switcher']],

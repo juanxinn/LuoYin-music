@@ -23,7 +23,7 @@
  */
 // RefinedNowPlaying 2.19.5, src/lyrics.js (Lyrics & Line).
 // https://github.com/solstice23/refined-now-playing-netease/blob/f3b3e2b38809e711d5c60cb2b7f8ce1eda318bda/src/lyrics.js#L255-L405
-// 取自上游的旋转、排列和错峰延时。由 Q-music 提供实测行高与播放位置。
+// 取自上游的旋转、排列和错峰延时。由落音提供实测行高与播放位置。
 export function layoutFan({ heights, fontSize, anchor, currentLineForScrolling, previousLine, scrollingMode, lyricStagger, lyricZoom, RotateCurvature }) {
   const space = fontSize * 1.2
   const delayByOffset = (offset) => {

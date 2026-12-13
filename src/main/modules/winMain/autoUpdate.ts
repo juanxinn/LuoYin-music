@@ -77,7 +77,7 @@ const check = async(shouldDownload: boolean) => {
     report(WIN_MAIN_RENDERER_EVENT_NAME.update_not_available, { version: version.version, releaseNotes: version.desc })
     return
   }
-  // 落音的桌面版安装包由网盘分发，不走 electron-updater 自动下载。
+  //落音的桌面版安装包由网盘分发，不走 electron-updater 自动下载。
   if (version.downloadUrl) {
     report(WIN_MAIN_RENDERER_EVENT_NAME.update_available, {
       version: version.version,

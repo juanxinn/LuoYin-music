@@ -9,7 +9,7 @@ material-modal(:show="versionInfo.showModal" max-width="60%" @close="handleClose
           p 更新信息获取失败，可能是无法访问 GitHub 导致的，请手动检查更新！
           p
             | 检查方法：打开
-            base-btn(min aria-label="点击打开" @click="handleOpenUrl('https://github.com/Nshpiter/Q-music/releases')") 软件发布页
+            base-btn(min aria-label="点击打开" @click="handleOpenUrl('https://github.com/juanxinn/LuoYin-music/releases')") 软件发布页
             | ，查看「Latest」发布的
             strong 版本号
             | 与当前版本({{ versionInfo.version }})对比是否一致。
@@ -74,10 +74,10 @@ material-modal(:show="versionInfo.showModal" max-width="60%" @close="handleClose
       div(:class="$style.desc")
         p(v-if="manualDownloadUrl") 新版本通过网盘发布，打开浏览器转存后下载安装。
         p(v-else-if="isPackageManagerInstall") 当前安装由 pacman 管理，请从发布页下载新版软件包并使用 pacman 安装。
-        p(v-else-if="isMac") macOS 版本使用 DMG 手动更新，请下载对应芯片的安装包并替换「应用程序」中的 Q-music。
+        p(v-else-if="isMac") macOS 版本使用 DMG 手动更新，请下载对应芯片的安装包并替换「应用程序」中的落音。
         p(v-else) 发现有新版本啦，你可以选择自动更新或手动更新。
         p(v-if="!manualDownloadUrl") 手动更新可以去&nbsp;
-          strong.hover.underline(aria-label="点击打开" @click="handleOpenUrl('https://github.com/Nshpiter/Q-music/releases')") 软件发布页
+          strong.hover.underline(aria-label="点击打开" @click="handleOpenUrl('https://github.com/juanxinn/LuoYin-music/releases')") 软件发布页
           | 下载。
         p(v-if="isForceUpdate")
           strong 当前版本过低，需要先更新后才能继续使用。
@@ -89,7 +89,7 @@ material-modal(:show="versionInfo.showModal" max-width="60%" @close="handleClose
         p(v-else) &nbsp;
       div(:class="$style.btns")
         base-btn(v-if="!isForceUpdate" :class="$style.btn2" @click="handleIgnoreClick") {{ isIgnored ? '取消忽略' : '忽略更新该版本' }}
-        base-btn(v-if="!manualDownloadUrl && (isPackageManagerInstall || isMac)" :class="$style.btn2" @click="handleOpenUrl('https://github.com/Nshpiter/Q-music/releases')") 打开发布页
+        base-btn(v-if="!manualDownloadUrl && (isPackageManagerInstall || isMac)" :class="$style.btn2" @click="handleOpenUrl('https://github.com/juanxinn/LuoYin-music/releases')") 打开发布页
         base-btn(v-else-if="versionInfo.status == 'downloading'" :class="$style.btn2" disabled) 下载更新中...
         base-btn(v-else :class="$style.btn2" @click="handleDownloadClick") {{ manualDownloadUrl ? '打开网盘下载' : '下载更新' }}
 </template>

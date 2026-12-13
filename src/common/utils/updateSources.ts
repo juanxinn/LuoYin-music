@@ -9,9 +9,9 @@ export const downloadSources = [
   { name: '备用线路 1', prefix: 'https://ghfast.top/' },
   { name: '备用线路 2', prefix: 'https://gh-proxy.com/' },
 ]
-export const releaseBase = 'https://github.com/Nshpiter/Q-music/releases/download/'
+export const releaseBase = 'https://github.com/juanxinn/LuoYin-music/releases/download/'
 export const downloadUrl = (source: { prefix: string }, url: string) => {
-  if (!url.startsWith(releaseBase)) throw new Error('不是 Q-music 发布文件')
+  if (!url.startsWith(releaseBase)) throw new Error('不是落音发布文件')
   return mirrorBase && source.prefix == mirrorBase ? `${mirrorBase}/releases/${url.slice(releaseBase.length)}` : source.prefix + url
 }
 export interface ReleaseAsset { name: string, size?: number, digest?: string }
@@ -52,11 +52,11 @@ export const getUpdateVersion = async(request: Request, platform: 'desktop' | 'a
   }
   const path = platform == 'android' ? 'mobile-version.json' : 'version.json'
   const urls = [
-    'https://api.github.com/repos/Nshpiter/Q-music/releases?per_page=30',
-    `https://raw.githubusercontent.com/Nshpiter/Q-music/master/publish/${path}`,
-    `https://cdn.jsdelivr.net/gh/Nshpiter/Q-music@master/publish/${path}`,
-    `https://ghfast.top/https://raw.githubusercontent.com/Nshpiter/Q-music/master/publish/${path}`,
-    `https://gh-proxy.com/https://raw.githubusercontent.com/Nshpiter/Q-music/master/publish/${path}`,
+    'https://api.github.com/repos/juanxinn/LuoYin-music/releases?per_page=30',
+    `https://raw.githubusercontent.com/juanxinn/LuoYin-music/master/publish/${path}`,
+    `https://cdn.jsdelivr.net/gh/juanxinn/LuoYin-music@master/publish/${path}`,
+    `https://ghfast.top/https://raw.githubusercontent.com/juanxinn/LuoYin-music/master/publish/${path}`,
+    `https://gh-proxy.com/https://raw.githubusercontent.com/juanxinn/LuoYin-music/master/publish/${path}`,
     ...(mirrorBase ? [`${mirrorBase}/channels/${platform}.json`] : []),
   ]
   // 同时检查独立线路，避免坏线路反复阻塞；比较版本，避免 CDN 旧缓存抢先返回。
@@ -67,7 +67,7 @@ export const getUpdateVersion = async(request: Request, platform: 'desktop' | 'a
       const releases = body.filter(release => !release.draft && !release.prerelease &&
         validVersion(String(release.tag_name ?? '').replace(/^v/, '')) &&
         release.assets?.some((asset: ReleaseAsset) => platform == 'android'
-          ? /^Q-music-android-v[\d.]+-.+\.apk$/.test(asset.name)
+          ? /^落音-android-v[\d.]+-.+\.apk$/.test(asset.name)
           : /^(?:latest(?:-mac|-linux)?\.yml)$|\.(?:exe|dmg|appimage|deb|rpm|pacman)$/i.test(asset.name)))
       releases.sort((a, b) => compareVersions(String(b.tag_name).replace(/^v/, ''), String(a.tag_name).replace(/^v/, '')))
       if (!releases.length) throw new Error('没有找到当前平台的正式版')

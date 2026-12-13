@@ -74,7 +74,7 @@ const groupedTabs = computed(() => {
   }))
 })
 
-const layoutLabel = computed(() => appSetting['theme.desktopLayout'] || 'Q-music')
+const layoutLabel = computed(() => appSetting['theme.desktopLayout'] || '落音')
 
 const apiSources = useApiSources(t)
 

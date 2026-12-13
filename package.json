@@ -1,7 +1,7 @@
 {
-  "name": "q-music",
+  "name": "luoyin",
   "version": "0.4.49",
-  "description": "一个免费的音乐查找助手",
+  "description": "落音- 免费的音乐查找与播放工具",
   "main": "./dist/main.js",
   "private": true,
   "scripts": {
@@ -96,16 +96,16 @@
   },
   "macLanguagesInfoPlistStrings": {
     "en": {
-      "CFBundleDisplayName": "Q-music",
-      "CFBundleName": "Q-music"
+      "CFBundleDisplayName": "落音",
+      "CFBundleName": "落音"
     },
     "zh_CN": {
-      "CFBundleDisplayName": "Q-music",
-      "CFBundleName": "Q-music"
+      "CFBundleDisplayName": "落音",
+      "CFBundleName": "落音"
     },
     "zh_TW": {
-      "CFBundleDisplayName": "Q-music",
-      "CFBundleName": "Q-music"
+      "CFBundleDisplayName": "落音",
+      "CFBundleName": "落音"
     }
   },
   "keywords": [
@@ -116,11 +116,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Nshpiter/Q-music.git"
+    "url": "git+https://github.com/juanxinn/LuoYin-music.git"
   },
   "author": {
-    "name": "Nshpiter",
-    "url": "https://github.com/Nshpiter"
+    "name": "juanxinn",
+    "url": "https://github.com/juanxinn"
   },
   "contributors": [
     {
@@ -131,9 +131,9 @@
   ],
   "license": "Apache-2.0",
   "bugs": {
-    "url": "https://github.com/Nshpiter/Q-music/issues"
+    "url": "https://github.com/juanxinn/LuoYin-music/issues"
   },
-  "homepage": "https://github.com/Nshpiter/Q-music#readme",
+  "homepage": "https://github.com/juanxinn/LuoYin-music#readme",
   "devDependencies": {
     "@tsconfig/recommended": "^1.0.13",
     "@types/better-sqlite3": "^7.6.13",

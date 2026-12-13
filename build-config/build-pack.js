@@ -4,20 +4,20 @@ const builder = require('electron-builder')
 const beforePack = require('./build-before-pack')
 const afterPack = require('./build-after-pack')
 
-const githubPublishOwner = process.env.Q_MUSIC_GITHUB_OWNER || 'Nshpiter'
-const githubPublishRepo = process.env.Q_MUSIC_GITHUB_REPO || 'Q-music'
+const githubPublishOwner = process.env.Q_MUSIC_GITHUB_OWNER || 'juanxinn'
+const githubPublishRepo = process.env.Q_MUSIC_GITHUB_REPO || 'LuoYin-music'
 
 /**
 * @type {import('electron-builder').Configuration}
 * @see https://www.electron.build/configuration/configuration
 */
 const options = {
-  appId: 'io.github.qmusic.desktop',
-  productName: 'Q-music',
+  appId: 'com.xxxsc.luoyin.desktop',
+  productName: '落音',
   beforePack,
   afterPack,
   protocols: {
-    name: 'q-music-protocol',
+    name: 'luoyin-protocol',
     schemes: [
       'qmusic',
     ],
@@ -67,7 +67,7 @@ const options = {
 const winOptions = {
   win: {
     icon: './resources/icons/icon.ico',
-    legalTrademarks: 'Q-music',
+    legalTrademarks: '落音',
     // artifactName: '${productName}-v${version}-${env.ARCH}-${env.TARGET}.${ext}',
   },
   nsis: {
@@ -78,7 +78,7 @@ const winOptions = {
     include: './resources/installer.nsh',
     // differentialPackage: true,
     license: './licenses/license.rtf',
-    shortcutName: 'Q-music',
+    shortcutName: '落音',
   },
 }
 /**
@@ -87,9 +87,9 @@ const winOptions = {
  */
 const linuxOptions = {
   linux: {
-    maintainer: 'Nshpiter <noreply@github.com>',
+    maintainer: 'juanxinn <noreply@github.com>',
     // artifactName: '${productName}-${version}.${env.ARCH}.${ext}',
-    executableName: 'q-music',
+    executableName: 'luoyin',
     icon: './resources/icons',
     category: 'AudioVideo',
     desktop: {
@@ -98,12 +98,12 @@ const linuxOptions = {
       // https://specifications.freedesktop.org/desktop-entry-spec/latest/example.html
       // https://developer.gnome.org/documentation/guidelines/maintainer/integrating.html#desktop-files
       entry: {
-        Name: 'Q-music',
-        'Name[zh_CN]': 'Q-music',
-        'Name[zh_TW]': 'Q-music',
+        Name: '落音',
+        'Name[zh_CN]': '落音',
+        'Name[zh_TW]': '落音',
         Encoding: 'UTF-8',
         MimeType: 'x-scheme-handler/qmusic',
-        StartupWMClass: 'q-music',
+        StartupWMClass: 'luoyin',
         StartupNotify: 'false',
       },
     },
@@ -161,7 +161,7 @@ const macOptions = {
         path: '/Applications',
       },
     ],
-    title: 'Q-music v${version}',
+    title: '落音v${version}',
   },
 }
 

@@ -105,7 +105,7 @@ export async function steamCommand({ action, text }) {
   const version = ++generation
   const { LoginSession, EAuthTokenPlatformType } = await import('steam-session')
   if (!enabled || version !== generation) return snapshot()
-  const attempt = login = new LoginSession(EAuthTokenPlatformType.SteamClient, { machineFriendlyName: 'Q-music' })
+  const attempt = login = new LoginSession(EAuthTokenPlatformType.SteamClient, { machineFriendlyName: '落音' })
   status = 'receiver_connecting'
   const failed = () => {
     if (version !== generation) return

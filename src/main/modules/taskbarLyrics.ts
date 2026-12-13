@@ -37,7 +37,7 @@ export function setupTaskbarLyrics() {
       const view = path.join(__dirname, 'taskbarLyrics')
       const window = new BrowserWindow({
         ...bounds,
-        title: 'Q-music · Taskbar Lyrics',
+        title: '落音· Taskbar Lyrics',
         show: false,
         frame: false,
         transparent: true,

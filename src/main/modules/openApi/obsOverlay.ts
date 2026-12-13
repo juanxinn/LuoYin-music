@@ -1,7 +1,7 @@
 // OBS 浏览器源直接订阅现有的播放事件，断线后由 EventSource 重新获取当前状态。
 export const obsOverlay = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Q-music · OBS</title><style>
+<title>落音· OBS</title><style>
 * { box-sizing: border-box; }
 body { margin: 0; background: transparent; font: 16px/1.4 system-ui,sans-serif; color: #fafafa; }
 article { position: relative; isolation: isolate; overflow: hidden; display: inline-flex; align-items: center; gap: 16px; max-width: 100vw; padding: 14px 20px; border-radius: 18px; background: rgba(21,23,27,.86); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.08), 0 12px 32px rgba(0,0,0,.32); backdrop-filter: blur(18px) saturate(1.3); }

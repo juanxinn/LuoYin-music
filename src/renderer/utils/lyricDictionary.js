@@ -40,8 +40,8 @@ export async function addAnkiCard(word) {
     if (body.error) throw Error(String(body.error))
     return body.result
   }
-  const modelName = 'Q-music Lyrics'
-  const deckName = 'Q-music'
+  const modelName = '落音Lyrics'
+  const deckName = '落音'
   await request('createDeck', { deck: deckName })
   if (!(await request('modelNames')).includes(modelName)) {
     await request('createModel', {
@@ -51,5 +51,5 @@ export async function addAnkiCard(word) {
       cardTemplates: [{ Name: 'Lyrics', Front: '{{Word}}', Back: '{{FrontSide}}<hr>{{Reading}}<p>{{Meaning}}</p>' }],
     })
   }
-  return request('addNote', { note: { deckName, modelName, fields: { Word: escapeHtml(word.term), Reading: escapeHtml(word.reading), Meaning: escapeHtml(word.meaning) }, options: { allowDuplicate: false }, tags: ['Q-music'] } })
+  return request('addNote', { note: { deckName, modelName, fields: { Word: escapeHtml(word.term), Reading: escapeHtml(word.reading), Meaning: escapeHtml(word.meaning) }, options: { allowDuplicate: false }, tags: ['落音'] } })
 }

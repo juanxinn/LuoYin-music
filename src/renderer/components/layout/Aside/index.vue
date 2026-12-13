@@ -3,7 +3,7 @@
     <ControlBtns v-if="appSetting['common.controlBtnPosition'] == 'left'" />
     <div v-else :class="$style.logo">
       <img :class="$style.logoIcon" :src="appIcon" width="36" height="36" alt="" draggable="false">
-      <span :class="$style.logoText">Q-music</span>
+      <span :class="$style.logoText">落音</span>
     </div>
     <NavBar />
   </div>

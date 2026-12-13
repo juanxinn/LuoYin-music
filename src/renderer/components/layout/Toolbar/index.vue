@@ -6,7 +6,7 @@
       <span>{{ $t('search__resume') }}</span>
     </router-link>
     <SearchInput />
-    <div v-if="appSetting['common.controlBtnPosition'] == 'left'" :class="$style.logo">Q-music</div>
+    <div v-if="appSetting['common.controlBtnPosition'] == 'left'" :class="$style.logo">落音</div>
   </div>
 </template>
 

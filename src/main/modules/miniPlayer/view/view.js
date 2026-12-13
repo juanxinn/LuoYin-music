@@ -50,7 +50,7 @@ window.miniPlayer.onAppearance(({ motion, performanceMode }) => {
   document.documentElement.classList.toggle('lightweight', performanceMode)
 })
 window.miniPlayer.onState(state => {
-  const name = state.name || 'Q-music'
+  const name = state.name || '落音'
   document.querySelector('h1').textContent = name
   document.querySelector('#singer').textContent = state.singer
   playing = state.status === 'playing'
