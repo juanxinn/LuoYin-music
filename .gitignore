@@ -88,3 +88,9 @@ buck-out/
 /.workbuddy/
 /.sync/
 /.vscode/
+
+# Metro / Gradle 生成文件
+*.log
+/android/app/src/main/assets/index.android.bundle
+/android/app/src/main/res/raw/src_resources_*
+/android/app/src/main/res/drawable-*/src_resources_*
