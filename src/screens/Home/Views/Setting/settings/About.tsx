@@ -14,7 +14,7 @@ import Button from '@/components/common/Button'
 import { APP_UPDATE, openUpdateDownload } from '@/config/appUpdate'
 import { Q_TOUCH_HIT_SLOP } from '@/theme/ui'
 
-const PROJECT_URL = 'https://github.com/Nshpiter/Q-music'
+const PROJECT_URL = 'https://github.com/juanxinn/LuoYin-music'
 
 // const qqGroupUrl = 'mqqopensdkapi://bizAgent/qm/qr?url=http%3A%2F%2Fqm.qq.com%2Fcgi-bin%2Fqm%2Fqr%3Ffrom%3Dapp%26p%3Dandroid%26jump_from%3Dwebapi%26k%3Du1zyxek8roQAwic44nOkBXtG9CfbAxFw'
 // const qqGroupUrl2 = 'mqqopensdkapi://bizAgent/qm/qr?url=http%3A%2F%2Fqm.qq.com%2Fcgi-bin%2Fqm%2Fqr%3Ffrom%3Dapp%26p%3Dandroid%26jump_from%3Dwebapi%26k%3D-l4kNZ2bPQAuvfCQFFhl1UoibvF5wcrQ'

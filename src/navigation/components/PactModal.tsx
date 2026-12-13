@@ -14,7 +14,7 @@ import { checkUpdate } from '@/core/version'
 import { initDeeplink } from '@/core/init/deeplink'
 import settingState from '@/store/setting/state'
 
-const PROJECT_URL = 'https://github.com/Nshpiter/Q-music'
+const PROJECT_URL = 'https://github.com/juanxinn/LuoYin-music'
 
 const Content = () => {
   const theme = useTheme()
