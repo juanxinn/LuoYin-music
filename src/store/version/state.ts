@@ -9,6 +9,9 @@ export interface VersionInfo {
   version: string
   desc: string
   history?: LX.VersionInfo[]
+  minVersion?: string
+  downloadUrl?: string
+  versionCode?: number
 }
 
 export interface InitState {

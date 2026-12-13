@@ -1290,5 +1290,9 @@
   "version_btn_download_page": "網盤下載",
   "version_tip_quark": "點擊「網盤下載」會在瀏覽器打開夸克網盤，先轉存再下載安裝包。",
   "setting_unified_bottom_nav": "一體式底欄",
-  "setting_unified_bottom_nav_hint": "關閉時使用分體懸浮底欄，開啟後恢復原本的整條底欄"
+  "setting_unified_bottom_nav_hint": "關閉時使用分體懸浮底欄，開啟後恢復原本的整條底欄",
+  "version_btn_later": "稍後",
+  "version_btn_check": "檢查更新",
+  "version_title_force": "需要更新",
+  "version_tip_force": "目前版本過低，已無法正常使用，請先下載並安裝新版本。"
 }

@@ -23,8 +23,8 @@ const handlePushedHomeScreen = async() => {
   if (settingState.setting['common.isAgreePact']) {
     if (isFirstPush) {
       isFirstPush = false
-      // 落音使用本地更新配置（夸克网盘），启动时静默刷新版本信息，不弹窗
-      void checkUpdate()
+      // 启动后刷新远程版本清单，有新版本时弹窗提示。
+      setTimeout(() => { void checkUpdate() }, 1500)
       void initDeeplink()
     }
   } else {

@@ -1290,5 +1290,9 @@
   "version_btn_download_page": "Quark Drive",
   "version_tip_quark": "Tap “Quark Drive” to open the share page in your browser. Save it to your drive, then download and install the APK.",
   "setting_unified_bottom_nav": "Unified bottom bar",
-  "setting_unified_bottom_nav_hint": "Turn off for the split floating bar; turn on to restore the original full-width bar."
+  "setting_unified_bottom_nav_hint": "Turn off for the split floating bar; turn on to restore the original full-width bar.",
+  "version_btn_later": "Later",
+  "version_btn_check": "Check for updates",
+  "version_title_force": "Update required",
+  "version_tip_force": "This version is too old to continue. Download and install the latest version first."
 }

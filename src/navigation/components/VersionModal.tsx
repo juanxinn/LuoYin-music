@@ -1,5 +1,5 @@
 import { useMemo, useEffect, memo } from 'react'
-import { View, ScrollView } from 'react-native'
+import { BackHandler, View, ScrollView } from 'react-native'
 
 import { compareVer } from '@/utils'
 
@@ -12,7 +12,8 @@ import { useI18n } from '@/lang'
 import { useVersionInfo } from '@/store/version/hook'
 import ModalContent from './ModalContent'
 import ReleaseNotes from './ReleaseNotes'
-import { checkUpdate, downloadUpdate, hideModal } from '@/core/version'
+import { downloadUpdate, hideModal, setIgnoreVersion } from '@/core/version'
+import { saveIgnoreVersionTime } from '@/utils/data'
 import { APP_UPDATE } from '@/config/appUpdate'
 
 const VersionItem = ({ version, desc }: VersionInfo) => {
@@ -79,29 +80,46 @@ const VersionModal = ({ componentId }: { componentId: string }) => {
   const theme = useTheme()
   const t = useI18n()
   const versionInfo = useVersionInfo()
+  const latestVersion = versionInfo.newVersion?.version
+  const minVersion = versionInfo.newVersion?.minVersion
+  // 只有低于最低支持版本才拦住用户，普通更新必须允许稍后。
+  const force = Boolean(minVersion && !versionInfo.isLatest && compareVer(currentVer, minVersion) < 0)
 
-  useEffect(() => { void checkUpdate() }, [])
+  useEffect(() => {
+    if (!force) return
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => true)
+    return () => { listener.remove() }
+  }, [force])
 
-  const title = versionInfo.isLatest
-    ? `${APP_UPDATE.name} · ${t('version_title_latest')}`
-    : `${APP_UPDATE.name} · ${t('version_title_new')}`
+  const title = force
+    ? `${APP_UPDATE.name} · ${t('version_title_force')}`
+    : versionInfo.isLatest
+      ? `${APP_UPDATE.name} · ${t('version_title_latest')}`
+      : `${APP_UPDATE.name} · ${t('version_title_new')}`
 
-  const handleCancel = () => {
+  const handleLater = () => {
+    if (latestVersion) {
+      setIgnoreVersion(latestVersion)
+      void saveIgnoreVersionTime(Date.now())
+    }
     hideModal(componentId)
   }
   const handleDownload = () => {
     void downloadUpdate()
-    hideModal(componentId)
+    // 强制更新时保留弹窗，安装完成前旧版本不能继续使用。
+    if (!force) hideModal(componentId)
   }
 
   return (
     <ModalContent>
       <Content title={title} newVersionInfo={versionInfo.newVersion} />
-      <Text style={styles.tip} color={theme['c-primary-font']}>{t('version_tip_quark')}</Text>
+      <Text style={styles.tip} color={theme['c-primary-font']}>{force ? t('version_tip_force') : t('version_tip_quark')}</Text>
       <View style={styles.btns}>
-        <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleCancel}>
-          <Text color={theme['c-button-font']}>{t('version_btn_close')}</Text>
-        </Button>
+        {force ? null : (
+          <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleLater}>
+            <Text color={theme['c-button-font']}>{t('version_btn_later')}</Text>
+          </Button>
+        )}
         <Button style={{ ...styles.btn, backgroundColor: theme['c-button-background'] }} onPress={handleDownload}>
           <Text color={theme['c-button-font']}>{t('version_btn_download_page')}</Text>
         </Button>

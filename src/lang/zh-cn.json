@@ -1290,5 +1290,9 @@
   "version_btn_download_page": "网盘下载",
   "version_tip_quark": "点击「网盘下载」会在浏览器打开夸克网盘，先转存再下载安装包。",
   "setting_unified_bottom_nav": "一体式底栏",
-  "setting_unified_bottom_nav_hint": "关闭时使用分体悬浮底栏，开启后恢复原来的整条底栏"
+  "setting_unified_bottom_nav_hint": "关闭时使用分体悬浮底栏，开启后恢复原来的整条底栏",
+  "version_btn_later": "稍后",
+  "version_btn_check": "检查更新",
+  "version_title_force": "需要更新",
+  "version_tip_force": "当前版本过低，已无法正常使用，请先下载并安装新版本。"
 }

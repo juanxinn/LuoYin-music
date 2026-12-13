@@ -16,6 +16,7 @@ const viewPrevStateKey = storageDataPrefix.viewPrevState
 const listScrollPositionKey = storageDataPrefix.listScrollPosition
 const listUpdateInfoKey = storageDataPrefix.listUpdateInfo
 const ignoreVersionKey = storageDataPrefix.ignoreVersion
+const ignoreVersionTimeKey = storageDataPrefix.ignoreVersionTime
 const ignoreVersionFailTipTimeKey = storageDataPrefix.ignoreVersionFailTipTimeKey
 const searchSettingKey = storageDataPrefix.searchSetting
 const searchHistoryListKey = storageDataPrefix.searchHistoryList
@@ -210,6 +211,18 @@ export const getIgnoreVersionFailTipTime = async() => {
   // eslint-disable-next-line require-atomic-updates
   if (ignoreVersionFailTipTime === undefined) ignoreVersionFailTipTime = (await getData<number | null>(ignoreVersionFailTipTimeKey))
   return ignoreVersionFailTipTime ?? 0
+}
+
+let ignoreVersionTime: number
+export const saveIgnoreVersionTime = async(time: number) => {
+  ignoreVersionTime = time
+  await saveData(ignoreVersionTimeKey, time)
+}
+// 获取“稍后提醒”的时间戳，超过 24 小时重新提示同一版本
+export const getIgnoreVersionTime = async() => {
+  // eslint-disable-next-line require-atomic-updates
+  if (!ignoreVersionTime) ignoreVersionTime = (await getData<number>(ignoreVersionTimeKey)) ?? 0
+  return ignoreVersionTime
 }
 
 let openStoragePath: string | null = ''
