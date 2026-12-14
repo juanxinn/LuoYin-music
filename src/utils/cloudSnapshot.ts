@@ -38,7 +38,7 @@ const enums: Record<string, string[]> = {
   'common.sourceNameType': ['real', 'alias'],
   'player.togglePlayMethod': ['listLoop', 'random', 'singleLoop', 'list', 'single'],
   'player.playQuality': ['128k', '320k', 'flac', 'flac24bit'],
-  'playDetail.style.layout': ['classic', 'immersive'],
+  'playDetail.style.layout': ['classic', 'immersive', 'cover'],
   'playDetail.style.align': ['left', 'center', 'right'],
   'list.singlePlayMode': ['add', 'replace'],
   'list.playAllMode': ['replace', 'append'],

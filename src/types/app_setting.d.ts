@@ -257,7 +257,7 @@ declare global {
        * 播放详情页-歌词对齐方式
        */
       'playDetail.style.align': 'center' | 'left' | 'right'
-      'playDetail.style.layout': 'classic' | 'immersive'
+      'playDetail.style.layout': 'classic' | 'immersive' | 'cover'
 
       /**
        * 竖屏歌词字体大小

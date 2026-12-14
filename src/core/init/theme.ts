@@ -40,7 +40,8 @@ const syncNavigationTheme = (theme: LX.ActiveTheme) => {
     if (!componentId) continue
     if (name == 'playDetail') {
       const playerTheme = getPlayerTheme(theme, settingState.setting['playDetail.style.layout'])
-      const playerBg = settingState.setting['playDetail.style.layout'] == 'immersive'
+      const playerLayout = settingState.setting['playDetail.style.layout']
+      const playerBg = playerLayout == 'immersive' || playerLayout == 'cover'
         ? playerTheme['q-playdetail-bg']
         : playerTheme['c-content-background']
       Navigation.mergeOptions(componentId, {
