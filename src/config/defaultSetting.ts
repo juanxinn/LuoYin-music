@@ -58,7 +58,7 @@ const defaultSetting: LX.AppSetting = {
   // 'playDetail.isZoomActiveLrc': false,
   // 'playDetail.isShowLyricProgressSetting': false,
   'playDetail.style.align': 'left',
-  'playDetail.style.layout': 'classic',
+  'playDetail.style.layout': 'cover',
   'playDetail.style.font': '',
   'playDetail.vertical.style.lrcFontSize': 210,
   'playDetail.horizontal.style.lrcFontSize': 220,

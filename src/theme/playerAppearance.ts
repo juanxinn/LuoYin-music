@@ -5,7 +5,7 @@ export type PlayerLayout = LX.AppSetting['playDetail.style.layout']
 
 // 播放详情使用局部主题，切换风格不改变首页、用户配色或自动深浅色设置。
 export const getPlayerTheme = (base: LX.ActiveTheme, layout: PlayerLayout): LX.ActiveTheme => {
-  if (layout != 'immersive') return base
+  if (layout != 'immersive' && layout != 'cover') return base
   const dark = buildActiveThemeColors(themes.find(theme => theme.id == 'black')!)
   return {
     ...dark,

@@ -4,6 +4,7 @@ import { Navigation } from 'react-native-navigation'
 import Vertical from './Vertical'
 import Wide from './Wide'
 import Immersive from './Immersive'
+import Cover from './Cover'
 import useAdaptiveLayout from '@/utils/hooks/useAdaptiveLayout'
 import PageContent from '@/components/PageContent'
 import StatusBar from '@/components/common/StatusBar'
@@ -33,7 +34,7 @@ export default ({ componentId }: { componentId: string }) => {
   const hideNavigationBar = useSettingValue('theme.hideNavigationBar')
   const theme = useMemo(() => getPlayerTheme(baseTheme, layout), [baseTheme, layout])
   useEffect(() => {
-    const background = layout == 'immersive' ? theme['q-playdetail-bg'] : theme['c-content-background']
+    const background = layout == 'immersive' || layout == 'cover' ? theme['q-playdetail-bg'] : theme['c-content-background']
     Navigation.mergeOptions(componentId, {
       statusBar: { style: getStatusBarStyle(theme.isDark) },
       navigationBar: { backgroundColor: 'transparent' },
@@ -50,7 +51,7 @@ export default ({ componentId }: { componentId: string }) => {
     <ThemeContext.Provider value={theme}>
       <DetailVisibility.Provider value={visible}><SongActionsProvider><PageContent>
         <StatusBar />
-        {layout == 'immersive' ? <Immersive componentId={componentId} page={page} onPageChange={setPage} /> : wide ? <Wide componentId={componentId} /> : <Vertical componentId={componentId} page={page} onPageChange={setPage} />}
+        {layout == 'cover' ? <Cover componentId={componentId} page={page} onPageChange={setPage} /> : layout == 'immersive' ? <Immersive componentId={componentId} page={page} onPageChange={setPage} /> : wide ? <Wide componentId={componentId} /> : <Vertical componentId={componentId} page={page} onPageChange={setPage} />}
       </PageContent></SongActionsProvider></DetailVisibility.Provider>
     </ThemeContext.Provider>
   )

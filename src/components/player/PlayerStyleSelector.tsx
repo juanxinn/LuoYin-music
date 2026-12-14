@@ -9,8 +9,8 @@ import { usePlayerMusicInfo } from '@/store/player/hook'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
 
-type Layout = 'classic' | 'immersive'
-const LAYOUTS: readonly Layout[] = ['classic', 'immersive']
+type Layout = 'classic' | 'immersive' | 'cover'
+const LAYOUTS: readonly Layout[] = ['cover', 'immersive', 'classic']
 const PHONE_WIDTH = 66
 const PHONE_HEIGHT = 118
 const FALLBACK_ART = '#8f9e96'
@@ -79,6 +79,33 @@ const ImmersivePhone = ({ pic }: { pic?: string | null }) => (
   </View>
 )
 
+/** 封面叠字：封面主体 + 底部叠字 + 3 行预览歌词 + 控制 */
+const CoverPhone = ({ pic }: { pic?: string | null }) => (
+  <View style={[styles.phone, styles.coverPhone, { backgroundColor: IMMERSIVE_BG, borderColor: 'rgba(255,255,255,0.12)' }]}>
+    {pic ? <NativeImage source={{ uri: pic }} blurRadius={18} style={[StyleSheet.absoluteFill, styles.blurBg]} /> : null}
+    <View style={[StyleSheet.absoluteFill, styles.immersiveShade]} />
+    <View style={styles.coverPreview}>
+      <Artwork pic={pic} size={42} radius={6} />
+      <View style={[StyleSheet.absoluteFill, styles.coverPreviewShade]} />
+      <View style={styles.coverPreviewText}>
+        <View style={[styles.line, { width: 24, height: 3, backgroundColor: '#fff' }]} />
+        <View style={[styles.line, { width: 15, height: 2, marginBottom: 0, backgroundColor: 'rgba(255,255,255,0.55)' }]} />
+      </View>
+    </View>
+    <View style={styles.coverLyrics}>
+      <View style={[styles.line, { width: 38, opacity: 0.32, backgroundColor: '#fff' }]} />
+      <View style={[styles.line, { width: 44, opacity: 1, backgroundColor: '#fff' }]} />
+      <View style={[styles.line, { width: 34, opacity: 0.32, backgroundColor: '#fff' }]} />
+    </View>
+    <View style={[styles.progress, { marginHorizontal: 0, backgroundColor: 'rgba(255,255,255,0.22)' }]}>
+      <View style={[styles.progressFill, { backgroundColor: '#fff' }]} />
+    </View>
+    <View style={styles.immersiveControls}>
+      <Icon accessible={false} name="play" rawSize={11} color="#fff" />
+    </View>
+  </View>
+)
+
 export default () => {
   const t = useI18n()
   const theme = useTheme()
@@ -97,7 +124,7 @@ export default () => {
             borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth,
           }]}>
           <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.stage}>
-            {value == 'classic' ? <ClassicPhone pic={pic} /> : <ImmersivePhone pic={pic} />}
+            {value == 'classic' ? <ClassicPhone pic={pic} /> : value == 'immersive' ? <ImmersivePhone pic={pic} /> : <CoverPhone pic={pic} />}
           </View>
           {selected ? <View style={[styles.badge, { backgroundColor: theme['q-accent'] }]}>
             <Icon accessible={false} name="check" rawSize={12} color={theme['q-on-accent']} />
@@ -114,8 +141,8 @@ export default () => {
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 16, paddingVertical: 12, alignSelf: 'stretch' },
   heading: { fontWeight: '600', marginBottom: 12 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  option: { flex: 1, minWidth: 140, maxWidth: 360, paddingTop: 14, paddingBottom: 12, paddingHorizontal: 12, borderRadius: 18, alignItems: 'center' },
+  options: { flexDirection: 'row', alignItems: 'stretch', gap: 10 },
+  option: { flex: 1, minWidth: 0, paddingTop: 14, paddingBottom: 12, paddingHorizontal: 6, borderRadius: 16, alignItems: 'center' },
   stage: { height: PHONE_HEIGHT + 6, justifyContent: 'center' },
   phone: {
     width: PHONE_WIDTH,
@@ -150,6 +177,11 @@ const styles = StyleSheet.create({
   lyrics: { marginTop: 10, gap: 5, flex: 1 },
   lyricLine: { height: 6, borderRadius: 3, backgroundColor: '#fff' },
   immersiveControls: { alignItems: 'center', paddingTop: 5, paddingBottom: 8 },
+  coverPhone: { paddingHorizontal: 8 },
+  coverPreview: { width: 44, height: 44, borderRadius: 6, overflow: 'hidden', alignSelf: 'center', marginTop: 2 },
+  coverPreviewShade: { backgroundColor: 'rgba(0,0,0,0.34)' },
+  coverPreviewText: { position: 'absolute', left: 5, right: 5, bottom: 5 },
+  coverLyrics: { marginTop: 7, gap: 4, alignItems: 'center' },
   badge: { position: 'absolute', top: 10, right: 10, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   optionTitle: { marginTop: 10, fontWeight: '700' },
   optionHint: { marginTop: 3, textAlign: 'center', lineHeight: 15 },
