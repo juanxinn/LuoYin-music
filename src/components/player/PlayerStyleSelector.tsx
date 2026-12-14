@@ -10,7 +10,7 @@ import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
 
 type Layout = 'classic' | 'immersive' | 'cover'
-const LAYOUTS: readonly Layout[] = ['classic', 'immersive', 'cover']
+const LAYOUTS: readonly Layout[] = ['cover', 'immersive', 'classic']
 const PHONE_WIDTH = 66
 const PHONE_HEIGHT = 118
 const FALLBACK_ART = '#8f9e96'
