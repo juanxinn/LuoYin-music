@@ -76,6 +76,10 @@ export const shareText = async(shareTitle: string, title: string, text: string):
   UtilsModule.shareText(shareTitle, title, text)
 }
 
+export const shareFile = async(filePath: string, shareTitle: string): Promise<void> => {
+  await UtilsModule.shareFile(filePath, shareTitle)
+}
+
 export const getSystemLocales = async(): Promise<string> => {
   return UtilsModule.getSystemLocales()
 }

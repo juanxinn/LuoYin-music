@@ -94,3 +94,7 @@ buck-out/
 /android/app/src/main/assets/index.android.bundle
 /android/app/src/main/res/raw/src_resources_*
 /android/app/src/main/res/drawable-*/src_resources_*
+
+# 本地宣传视频工程、素材与生成文件（不进仓库）
+/promo-video/
+*.miora

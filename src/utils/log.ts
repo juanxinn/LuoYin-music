@@ -34,6 +34,11 @@ export const clearLogs = async() => {
   return unlink(logPath).then(async() => writeFile(logPath, ''))
 }
 
+export const exportLogs = async(shareTitle: string): Promise<void> => {
+  const { shareFile } = await import('@/utils/nativeModules/utils')
+  await shareFile(logPath, shareTitle)
+}
+
 export const log = {
   info(...msgs: any[]) {
     // console.info(...msgs)

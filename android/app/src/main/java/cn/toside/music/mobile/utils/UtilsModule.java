@@ -540,6 +540,30 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     Objects.requireNonNull(reactContext.getCurrentActivity()).startActivity(Intent.createChooser(shareIntent, shareTitle));
   }
 
+  @ReactMethod
+  public void shareFile(String filePath, String shareTitle, Promise promise) {
+    try {
+      File file = new File(filePath);
+      if (!file.exists()) {
+        promise.reject("Utils", "shareFile: file does not exist '" + filePath + "'");
+        return;
+      }
+      Uri contentUri = FileProvider.getUriForFile(getReactApplicationContext(), reactContext.getPackageName() + ".provider", file);
+      Intent shareIntent = new Intent(Intent.ACTION_SEND);
+      shareIntent.setType("text/plain");
+      shareIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+      shareIntent.putExtra(Intent.EXTRA_SUBJECT, file.getName());
+      shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      Intent chooser = Intent.createChooser(shareIntent, shareTitle);
+      chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      reactContext.getCurrentActivity().startActivity(chooser);
+      promise.resolve(true);
+    } catch (Exception e) {
+      Log.e("Utils", "shareFile failed", e);
+      promise.reject("Utils", String.valueOf(e.getMessage()));
+    }
+  }
+
   // https://stackoverflow.com/questions/73463341/in-per-app-language-how-to-get-app-locale-in-api-33-if-system-locale-is-diffe
   @ReactMethod
   public void getSystemLocales(Promise promise) {
