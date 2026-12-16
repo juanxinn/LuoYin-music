@@ -145,14 +145,56 @@ export const handleImportMediaFile = async(listInfo: LX.List.MyListInfo, path: s
     const { files, unreadable } = await scanAudioFiles(path)
     const groups = new Map<string, { name: string, songs: LX.Music.MusicInfoLocal[] }>()
     let skipped = 0
+    // 本地识别诊断：逐首记录元数据读取结果，便于从系统日志里定位“能显示但识别不出”的原因。
+    // 统一前缀 LOCAL_IMPORT_DIAG，不改变导入行为，只写日志。
+    const diagTag = 'LOCAL_IMPORT_DIAG'
+    const diagTotal = files.length
+    let diagOk = 0
+    let diagNull = 0
+    let diagReadError = 0
+    let diagEmptySinger = 0
+    let diagEmptyAlbum = 0
+    let diagTitleFromFileName = 0
     for (let start = 0; start < files.length; start += 5) {
-      const songs = await Promise.all(files.slice(start, start + 5).map(async file => {
+      const batch = files.slice(start, start + 5)
+      const batchDiag: string[] = []
+      const songs = await Promise.all(batch.map(async(file, offset) => {
+        const index = start + offset + 1
+        const dot = file.name.lastIndexOf('.')
+        const ext = dot >= 0 ? file.name.substring(dot + 1) : '-'
+        const head = `${diagTag} #${index}/${diagTotal} path=${file.path} ext=${ext} mime=${file.mimeType || '-'}`
         try {
           const info = await readMetadata(file.path)
-          if (info) return buildLocalMusicInfo(file.path, info)
-        } catch { /* 单个损坏文件不影响同批次歌曲。 */ }
+          if (info) {
+            // 原生把读取异常转成带 __read_error 的对象返回（原版吞成 null 看不到原因）。
+            const nativeError = (info as MusicMetadataFull & { __read_error?: string }).__read_error
+            if (nativeError) {
+              diagReadError++
+              batchDiag.push(`${head} result=read_error error=${nativeError}`)
+              return null
+            }
+            const fileNameNoExt = dot >= 0 ? file.name.substring(0, dot) : file.name
+            const flags: string[] = []
+            const title = typeof info.name == 'string' ? info.name : ''
+            const singer = typeof info.singer == 'string' ? info.singer : ''
+            const album = typeof info.albumName == 'string' ? info.albumName : ''
+            if (!title.trim()) flags.push('empty_title')
+            else if (title.trim() === fileNameNoExt.trim()) { flags.push('title_from_filename'); diagTitleFromFileName++ }
+            if (!singer.trim()) { flags.push('empty_singer'); diagEmptySinger++ }
+            if (!album.trim()) { flags.push('empty_album'); diagEmptyAlbum++ }
+            diagOk++
+            batchDiag.push(`${head} result=ok name=${title} singer=${singer} album=${album} type=${info.type} interval=${info.interval}${flags.length ? ' flags=' + flags.join(',') : ''}`)
+            return buildLocalMusicInfo(file.path, info)
+          }
+          diagNull++
+          batchDiag.push(`${head} result=metadata_null`)
+        } catch (error) {
+          diagReadError++
+          batchDiag.push(`${head} result=read_error error=${String(error)}`)
+        }
         return null
       }))
+      log.warn(`${diagTag} BATCH ${Math.floor(start / 5) + 1} range=${start + 1}-${Math.min(start + 5, diagTotal)}\n${batchDiag.join('\n')}`)
       for (const song of songs) {
         if (!song) { skipped++; continue }
         const name = byAlbum ? song.meta.albumName?.trim() : ''
@@ -177,6 +219,7 @@ export const handleImportMediaFile = async(listInfo: LX.List.MyListInfo, path: s
       added += fresh.length
       duplicates += songs.length - fresh.length
     }
+    log.warn(`${diagTag} SUMMARY root=${path} scanned=${diagTotal} metadata_ok=${diagOk} metadata_null=${diagNull} read_error=${diagReadError} empty_singer=${diagEmptySinger} empty_album=${diagEmptyAlbum} title_from_filename=${diagTitleFromFileName} unreadable_dirs=${unreadable} added=${added} duplicates=${duplicates} skipped=${skipped} byAlbum=${byAlbum}`)
     let message = files.length ? t('list_local_result', { added, duplicates, skipped }) : t('list_select_local_file_empty_tip')
     if (unreadable) message += ' ' + t('list_local_unreadable', { count: unreadable })
     toast(message, 'long')

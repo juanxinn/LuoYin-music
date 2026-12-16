@@ -41,6 +41,74 @@ patch('react-native-local-media-metadata/android/src/main/java/com/localmediamet
   'ParcelFileDescriptor parcelFileDescriptor = context.getContentResolver().openFileDescriptor',
   'this.parcelFileDescriptor = context.getContentResolver().openFileDescriptor')
 
+// FLAC 元数据块含非法类型（如 type 127）时 jaudiotagger 整首抛异常放弃。
+// 失败后改用 Android 系统 MediaMetadataRetriever 读取（系统解码器会跳过非法块），再退到文件名解析。
+const metadataJava = 'react-native-local-media-metadata/android/src/main/java/com/localmediametadata/Metadata.java'
+patch(metadataJava,
+  'import android.os.Bundle;',
+  'import android.os.Bundle;\nimport android.net.Uri;\nimport android.media.MediaMetadataRetriever;\nimport android.util.Log;')
+patch(metadataJava,
+  '      AudioFile audioFile = AudioFileIO.read(file);\n' +
+  '      return buildMetadata(mediaFile, audioFile.getAudioHeader(), audioFile.getTagOrCreateDefault());',
+  '      try {\n' +
+  '        AudioFile audioFile = AudioFileIO.read(file);\n' +
+  '        return buildMetadata(mediaFile, audioFile.getAudioHeader(), audioFile.getTagOrCreateDefault());\n' +
+  '      } catch (Exception err) {\n' +
+  '        Log.w("Metadata", "jaudiotagger failed, fallback to system retriever: " + err.getMessage());\n' +
+  '        return buildFallbackMetadata(context, filePath, file.getName(), mediaFile.size());\n' +
+  '      }')
+patch(metadataJava,
+  '  static public void writeMetadata(File file, Bundle metadata, boolean isOverwrite) throws Exception {',
+  '  static private WritableMap buildFallbackMetadata(ReactApplicationContext context, String filePath, String fileName, long size) {\n' +
+  '    WritableMap params = Arguments.createMap();\n' +
+  '    String name = "", singer = "", album = "";\n' +
+  '    long interval = 0;\n' +
+  '    MediaMetadataRetriever retriever = new MediaMetadataRetriever();\n' +
+  '    try {\n' +
+  '      if (filePath.startsWith("content://")) retriever.setDataSource(context, Uri.parse(filePath));\n' +
+  '      else retriever.setDataSource(filePath);\n' +
+  '      name = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE);\n' +
+  '      if (name == null) name = "";\n' +
+  '      singer = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST);\n' +
+  '      if (singer == null) singer = "";\n' +
+  '      album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM);\n' +
+  '      if (album == null) album = "";\n' +
+  '      String duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);\n' +
+  '      if (duration != null) interval = Long.parseLong(duration) / 1000;\n' +
+  '    } catch (Exception ignored) {\n' +
+  '    } finally {\n' +
+  '      try { retriever.release(); } catch (Exception ignored) {}\n' +
+  '    }\n' +
+  '    String base = Utils.getName(fileName);\n' +
+  '    int dash = base.indexOf(\'-\');\n' +
+  '    if (name.isEmpty()) name = dash > 0 ? base.substring(0, dash).trim() : base;\n' +
+  '    if (singer.isEmpty() && dash > 0) singer = base.substring(dash + 1).trim();\n' +
+  '    params.putString("name", name);\n' +
+  '    params.putString("singer", singer.replaceAll("\\\\u0000", "、"));\n' +
+  '    params.putString("albumName", album);\n' +
+  '    params.putDouble("interval", interval);\n' +
+  '    params.putString("bitrate", "");\n' +
+  '    params.putString("type", "FLAC");\n' +
+  '    params.putString("ext", Utils.getFileExtension(fileName));\n' +
+  '    params.putDouble("size", size);\n' +
+  '    return params;\n' +
+  '  }\n\n' +
+  '  static public void writeMetadata(File file, Bundle metadata, boolean isOverwrite) throws Exception {')
+
+// 原生读取异常原先被吞成 null，诊断日志看不到失败原因；改成带 __read_error 字段的对象返回。
+patch('react-native-local-media-metadata/android/src/main/java/com/localmediametadata/MetadataCallable.java',
+  'import com.facebook.react.bridge.WritableMap;',
+  'import com.facebook.react.bridge.WritableMap;\nimport com.facebook.react.bridge.Arguments;')
+patch('react-native-local-media-metadata/android/src/main/java/com/localmediametadata/MetadataCallable.java',
+  '      } catch (Exception err) {\n        Log.e("ReadMetadata", "Read Metadata Error:");\n        err.printStackTrace();\n        return null;\n      }',
+  '      } catch (Exception err) {\n' +
+  '        Log.e("ReadMetadata", "Read Metadata Error:");\n' +
+  '        err.printStackTrace();\n' +
+  '        WritableMap error = Arguments.createMap();\n' +
+  '        error.putString("__read_error", err.getClass().getName() + ": " + String.valueOf(err.getMessage()));\n' +
+  '        return error;\n' +
+  '      }')
+
 // RN 0.73 的插件把 Gradle 8.11+ 的 API 弃用警告当成错误；只解除该插件的警告升级。
 patch('@react-native/gradle-plugin/build.gradle.kts',
   '    allWarningsAsErrors = true',

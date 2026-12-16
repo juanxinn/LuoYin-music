@@ -36,7 +36,7 @@ function fixture(root) {
   })
   const lists = [{ id: 'my', name: 'Mine' }]
   const music = new Map([['my', [{ id: 'keep' }]]])
-  const messages = [], busy = []
+  const messages = [], busy = [], logs = []
   const actions = load('screens/Home/Views/Mylist/MyList/listAction.ts', {
     '@/core/list': {
       createList: async ({ id, name, list }) => { lists.push({ id, name }); music.set(id, [...list]) },
@@ -46,16 +46,17 @@ function fixture(root) {
     },
     '@/utils/tools': { toast: text => messages.push(text), toMD5: name => crypto.createHash('md5').update(name).digest('hex') },
     '@/utils': { formatPlayTime2: () => '00:10' },
-    '@/utils/log': { log: { warn() {} } },
+    '@/utils/log': { log: { warn(text) { logs.push(String(text)) } } },
     '@/core/syncSourceList': {}, '@/core/musicAccount/syncState': {}, '@/screens/Home/Views/Setting/settings/Backup/actions': {},
     '@/store/list/state': { default: { allList: lists } },
     '@/store/setting/state': { default: { setting: { 'list.addMusicLocationType': 'bottom' } } },
     '@/utils/localMediaMetadata': { scanAudioFiles: api.scanAudioFiles, readMetadata: async id => {
       if (id.endsWith('/bad')) throw Error('invalid')
+      if (id.endsWith('/native_error')) return { __read_error: 'org.jaudiotagger.audio.exceptions.UnableToReadException: no tag' }
       return { name: id, singer: '', ext: 'flac', interval: 10, albumName: id.endsWith('/untagged') ? '' : ' Album ' }
     } },
   }, { global: { i18n: { t: (key, args) => [key, JSON.stringify(args)].join(' ') } } })
-  return { read, lists, music, busy, messages, scan: (dir, album) => actions.handleImportMediaFile(lists[0], dir, album) }
+  return { read, lists, music, busy, messages, logs, scan: (dir, album) => actions.handleImportMediaFile(lists[0], dir, album) }
 }
 
 for (const root of ['/storage/Music', 'content://provider/tree/root']) {
@@ -74,6 +75,60 @@ for (const root of ['/storage/Music', 'content://provider/tree/root']) {
     assert.deepEqual(f.busy, [true, false, true, false])
   })
 }
+
+test('本地识别诊断逐首记录读取结果、异常与空字段，并给出汇总', async () => {
+  const root = '/storage/Music'
+  const f = fixture(root)
+  await f.scan(root, true)
+  const text = f.logs.join('\n')
+  assert.match(text, /LOCAL_IMPORT_DIAG BATCH 1 range=1-4/)
+  assert.match(text, /LOCAL_IMPORT_DIAG #\d+\/\d+ path=.*one.*ext=OGG/)
+  assert.match(text, /result=read_error error=Error: invalid/)
+  assert.match(text, /flags=empty_singer/)
+  assert.match(text, /flags=empty_singer,empty_album/)
+  assert.match(text, /LOCAL_IMPORT_DIAG SUMMARY/)
+  const summary = f.logs.find(line => line.includes('LOCAL_IMPORT_DIAG SUMMARY'))
+  assert.match(summary, /metadata_ok=3 metadata_null=0 read_error=1/)
+  assert.match(summary, /empty_singer=3 empty_album=1/)
+  assert.match(summary, /skipped=1/)
+})
+
+test('原生读取异常以 __read_error 返回时记为 read_error 而非成功', async () => {
+  const root = '/storage/Music'
+  const logs = []
+  const api = load('utils/localMediaMetadata.ts', {
+    '@/utils/fs': { temporaryDirectoryPath: 'tmp', extname: name => name.split('.').pop(), readDir: async dir => [
+      { path: root + '/native_error', name: 'native_error.flac', isDirectory: false, isFile: true, mimeType: 'audio/flac' },
+    ] },
+    'react-native-local-media-metadata': {},
+  })
+  const lists = [{ id: 'my', name: 'Mine' }]
+  const music = new Map([['my', []]])
+  const actions = load('screens/Home/Views/Mylist/MyList/listAction.ts', {
+    '@/core/list': {
+      createList: async ({ id, list }) => { lists.push({ id, name: id }); music.set(id, list) },
+      getListMusics: async id => music.get(id) ?? [],
+      addListMusics: async (id, songs) => { music.set(id, [...(music.get(id) ?? []), ...songs]) },
+      setFetchingListStatus() {},
+    },
+    '@/utils/tools': { toast() {}, toMD5: name => crypto.createHash('md5').update(name).digest('hex') },
+    '@/utils': { formatPlayTime2: () => '00:10' },
+    '@/utils/log': { log: { warn(text) { logs.push(String(text)) } } },
+    '@/core/syncSourceList': {}, '@/core/musicAccount/syncState': {}, '@/screens/Home/Views/Setting/settings/Backup/actions': {},
+    '@/store/list/state': { default: { allList: lists } },
+    '@/store/setting/state': { default: { setting: { 'list.addMusicLocationType': 'bottom' } } },
+    '@/utils/localMediaMetadata': { scanAudioFiles: api.scanAudioFiles, readMetadata: async id => {
+      if (id.endsWith('/native_error')) return { __read_error: 'org.jaudiotagger.audio.exceptions.UnableToReadException: no tag' }
+      return null
+    } },
+  }, { global: { i18n: { t: key => key } } })
+  await actions.handleImportMediaFile(lists[0], root, false)
+  const text = logs.join('\n')
+  assert.match(text, /result=read_error error=org\.jaudiotagger/)
+  const summary = logs.find(line => line.includes('LOCAL_IMPORT_DIAG SUMMARY'))
+  assert.match(summary, /metadata_ok=0 metadata_null=0 read_error=1/)
+  assert.equal(music.get('my').length, 0)
+})
 
 test('根目录无权限后可重试，普通导入保留当前歌单中的原有歌曲', async () => {
   const root = '/music'
