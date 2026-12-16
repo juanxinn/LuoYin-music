@@ -1,4 +1,5 @@
 import { getLocalMusicFileLyric, getLocalMusicFilePic } from '@renderer/utils/music'
+import { normalizeLocalLyric, stripInlineLyricTimeTags } from '@common/utils/localLyric'
 import path from 'node:path'
 import os from 'node:os'
 import fs from 'node:fs/promises'
@@ -74,7 +75,14 @@ export const parseLyric = (lrc: string): LX.Music.LyricInfo => {
     parsedInfo = parse(p1)
     return ''
   }).trim()
-  return { lyric, ...parsedInfo }
+
+  // 本地增强 LRC 的逐字时间标签拆到 lxlyric，正文只保留纯歌词。
+  const normalized = normalizeLocalLyric(lyric)
+  const info = { ...parsedInfo }
+  if (info.lyric) info.lyric = stripInlineLyricTimeTags(info.lyric)
+  if (info.tlyric) info.tlyric = stripInlineLyricTimeTags(info.tlyric)
+  if (info.rlyric) info.rlyric = stripInlineLyricTimeTags(info.rlyric)
+  return { lyric: normalized.lyric, ...info, lxlyric: info.lxlyric ?? normalized.lxlyric }
 }
 
 

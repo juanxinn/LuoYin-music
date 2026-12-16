@@ -2,9 +2,9 @@
   "schema": 1,
   "platform": "windows",
   "channel": "stable",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "minVersion": "0.2.2",
   "downloadUrl": "https://pan.quark.cn/s/cc60bee39479",
-  "notes": "桌面端品牌与版权统一为落音\n图标、关于页、许可协议与更新链接切换到落音仓库\n接入远程版本清单，更新统一走夸克网盘",
-  "publishedAt": "2026-12-13T22:30:00+08:00"
+  "notes": "同步安卓 0.3.0 的本地增强 LRC 歌词时间轴修复，歌词正文不再带逐字时间标签\n版本号与安卓统一为 0.3.0\nWindows 安装包通过夸克网盘分发，应用内更新统一走远程清单",
+  "publishedAt": "2026-12-16T07:45:48.320Z"
 }

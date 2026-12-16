@@ -1,6 +1,7 @@
 import { open } from 'node:fs/promises'
 import { trackFiles } from '@renderer/store/trackFiles'
 import { getLyricEdited } from '@renderer/utils/ipc'
+import { normalizeLocalLyric } from '@common/utils/localLyric'
 import { buildLyricInfo } from './utils'
 
 export const lyricFiles = trackFiles('q-music.lyric-files')
@@ -18,6 +19,11 @@ export async function readLyricFile(path: string, track: LX.Music.MusicInfo) {
   } finally { await file.close() }
   const edited = await getLyricEdited(track)
   const withoutOffset = (lyric: string) => lyric.replace(/^\s*\[offset:[^\]]+\]\s*/gim, '').trim()
-  const same = edited?.lyric && withoutOffset(edited.lyric) === withoutOffset(text)
-  return buildLyricInfo({ ...(same ? edited : { lyric: text }), rawlrcInfo: { lyric: text } })
+  const normalized = normalizeLocalLyric(text)
+  const same = edited?.lyric && withoutOffset(edited.lyric) === withoutOffset(normalized.lyric)
+  const base = same ? { ...edited, lxlyric: edited.lxlyric ?? normalized.lxlyric } : {
+    lyric: normalized.lyric,
+    ...(normalized.lxlyric ? { lxlyric: normalized.lxlyric } : {}),
+  }
+  return buildLyricInfo({ ...base, rawlrcInfo: { lyric: normalized.lyric } })
 }
