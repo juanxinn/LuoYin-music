@@ -30,6 +30,7 @@ export const SOURCE_LOGOS: Readonly<Record<string, SourceLogoDefinition>> = {
   kg: { label: '酷狗音乐', mark: 'K', color: '#2489e8' },
   kw: { label: '酷我音乐', mark: 'K', color: '#ff9d19' },
   mg: { label: '咪咕音乐', mark: 'M', color: '#ee2d7b' },
+  qs: { label: '汽水音乐', mark: '汽', color: '#00c2ff' },
   spotify: { label: 'Spotify', mark: 'S', color: '#1db954' },
 } as const
 
@@ -51,6 +52,7 @@ const SOURCE_ALIASES: Readonly<Record<string, string>> = {
   kugou: 'kg',
   kuwo: 'kw',
   migu: 'mg',
+  qishui: 'qs',
 } as const
 
 export const normalizeSource = (source: string | null | undefined) => {
