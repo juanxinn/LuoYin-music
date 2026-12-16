@@ -2,11 +2,11 @@
   "schema": 1,
   "platform": "android",
   "channel": "stable",
-  "version": "0.2.2",
-  "versionCode": 86,
+  "version": "0.3.0",
+  "versionCode": 87,
   "minVersion": "0.1.6",
   "downloadUrl": "https://pan.quark.cn/s/cc60bee39479",
-  "notes": "新增远程版本检查、更新弹窗与最低版本强制更新\n「稍后」24 小时内不再提醒，设置内可手动检查\n分体式悬浮底栏与一体式切换\n修复搜索页底栏错误高亮",
-  "publishedAt": "2026-12-13T14:32:57.707Z",
-  "releaseUrl": "https://github.com/juanxinn/LuoYin-music/releases/tag/v0.2.2"
+  "notes": "播放取址与换源接入超时和取消控制，快速切歌更稳定\n本地 FLAC 元数据读取失败时自动回退系统解析器，错误日志可一键导出\n修复本地增强 LRC 歌词正文混入逐字时间轴的问题\n宣传视频素材不再进入仓库，安装版改用正式签名",
+  "publishedAt": "2026-12-16T07:34:42.706Z",
+  "releaseUrl": "https://github.com/juanxinn/LuoYin-music/releases/tag/v0.3.0"
 }
