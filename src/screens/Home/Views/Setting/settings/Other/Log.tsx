@@ -1,6 +1,6 @@
 import { memo, useRef, useState, useEffect } from 'react'
 import { View } from 'react-native'
-import { getLogs, clearLogs } from '@/utils/log'
+import { getLogs, clearLogs, exportLogs } from '@/utils/log'
 // import { gzip, ungzip } from 'pako'
 
 import SubTitle from '../../components/SubTitle'
@@ -41,6 +41,12 @@ export default memo(() => {
     })
   }
 
+  const handleExportLog = () => {
+    void exportLogs(t('setting_other_log_btn_export')).catch(error => {
+      toast(String(error))
+    })
+  }
+
   const handleSetEnableSyncErrorLog = (enable: boolean) => {
     setIsEnableSyncErrorLog(enable)
     global.lx.isEnableSyncLog = enable
@@ -68,6 +74,7 @@ export default memo(() => {
         </View>
         <View style={styles.btn}>
           <Button onPress={openLogModal}>{t('setting_other_log_btn_show')}</Button>
+          <Button onPress={handleExportLog}>{t('setting_other_log_btn_export')}</Button>
         </View>
       </SubTitle>
       <ConfirmAlert
@@ -96,5 +103,6 @@ const styles = createStyle({
   },
   btn: {
     flexDirection: 'row',
+    gap: 12,
   },
 })
