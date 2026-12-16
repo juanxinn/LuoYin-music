@@ -13,6 +13,7 @@ import {
   getOtherSource,
 } from './utils'
 import { getLocalFilePath } from '@/utils/music'
+import { normalizeLocalLyric, stripInlineLyricTimeTags } from '@/utils/lrcTools'
 import { readLyric, readPic } from '@/utils/localMediaMetadata'
 import { stat } from '@/utils/fs'
 import settingState from '@/store/setting/state'
@@ -181,7 +182,15 @@ export const parseLyric = (lrc: string): LX.Music.LyricInfo => {
     parsedInfo = parse(p1)
     return ''
   }).trim()
-  return { lyric, ...parsedInfo }
+
+  // 本地“增强 LRC”会把逐字时间标签直接写在歌词正文里；拆到 lxlyric 供逐字显示，
+  // 正文只保留纯歌词，避免播放时把 `<0,500>` / `<00:12.34>` 一起读出来。
+  const normalized = normalizeLocalLyric(lyric)
+  const info = { ...parsedInfo }
+  if (info.lyric) info.lyric = stripInlineLyricTimeTags(info.lyric)
+  if (info.tlyric) info.tlyric = stripInlineLyricTimeTags(info.tlyric)
+  if (info.rlyric) info.rlyric = stripInlineLyricTimeTags(info.rlyric)
+  return { lyric: normalized.lyric, ...info, lxlyric: info.lxlyric ?? normalized.lxlyric }
 }
 
 const getMusicFileLyric = async(filePath: string) => {
