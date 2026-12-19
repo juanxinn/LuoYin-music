@@ -1,6 +1,6 @@
 {
   "name": "luoyin",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "落音- 免费的音乐查找与播放工具",
   "main": "./dist/main.js",
   "private": true,

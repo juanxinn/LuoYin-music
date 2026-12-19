@@ -2,9 +2,9 @@
   "schema": 1,
   "platform": "windows",
   "channel": "stable",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "minVersion": "0.2.2",
   "downloadUrl": "https://pan.quark.cn/s/cc60bee39479",
-  "notes": "同步安卓 0.3.0 的本地增强 LRC 歌词时间轴修复，歌词正文不再带逐字时间标签\n版本号与安卓统一为 0.3.0\nWindows 安装包通过夸克网盘分发，应用内更新统一走远程清单",
-  "publishedAt": "2026-12-16T07:45:48.320Z"
+  "notes": "同步安卓 0.3.1：修复酷狗歌单同步缺歌误报、尾页偏移与搜索分组遗漏，划掉播放任务立即停播并清除通知；移除内置汽水音乐音源\n沿用 0.3.0 已修复项：本地增强 LRC 歌词正文不再带逐字时间标签\nWindows 安装包通过夸克网盘分发，应用内更新统一走远程清单",
+  "publishedAt": "2026-12-19T12:31:38.988Z"
 }
