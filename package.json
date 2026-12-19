@@ -251,5 +251,8 @@
     "node-gyp-build": "latest",
     "micromatch": "latest",
     "http-cache-semantics": "latest"
+  },
+  "optionalDependencies": {
+    "koffi": "3.5.1"
   }
 }

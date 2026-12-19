@@ -32,6 +32,14 @@ const options = {
     '!node_modules/**/*',
     ...require('./steam-runtime'),
     'node_modules/font-list',
+    'node_modules/koffi/package.json',
+    'node_modules/koffi/LICENSE.txt',
+    'node_modules/koffi/index.cjs',
+    'node_modules/koffi/src/koffi/index.cjs',
+    'node_modules/koffi/src/koffi/src/static.cjs',
+    'node_modules/@koromix/koffi-win32-*/package.json',
+    'node_modules/@koromix/koffi-win32-*/index.js',
+    'node_modules/@koromix/koffi-win32-*/**/*.node',
     'node_modules/better-sqlite3/lib',
     'node_modules/better-sqlite3/package.json',
     'node_modules/better-sqlite3/build/Release/better_sqlite3.node',
@@ -49,6 +57,7 @@ const options = {
   asar: {
     smartUnpack: false,
   },
+  asarUnpack: 'node_modules/@koromix/koffi-win32-*/**/*.node',
   extraResources: [
     './licenses',
   ],

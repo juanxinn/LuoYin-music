@@ -33,7 +33,7 @@ test('明确版本标签覆盖空歌词占位；实际歌词和未知空响应�
  assert.equal(isInstrumental({title:'Night (Instrumental)',lyric:'[00:01]A real verse'}),false)
 })
 
-function taskbarFixture() {
+function taskbarFixture(shell) {
   const events = new EventEmitter()
   const appSetting = { 'desktopLyric.taskbar': true, 'desktopLyric.taskbarPosition': 50 }
   const state = { status: 'playing', name: '歌曲', lyricLineText: '当前句', progress: 1, playbackRate: 1 }
@@ -60,11 +60,16 @@ function taskbarFixture() {
     setMenu() {}
     setIgnoreMouseEvents(ignore) { assert.equal(ignore, true) }
     setAlwaysOnTop(enabled) { this.onTop = enabled }
+    getNativeWindowHandle() {
+      const handle = Buffer.alloc(shell.bytes)
+      handle.writeUInt32LE(123)
+      return handle
+    }
     async loadFile() { this.loading = true }
     isVisible() { return this.visible }
     isDestroyed() { return !!this.destroyed }
     showInactive() { this.visible = true }
-    moveTop() { assert(this.visible && !this.destroyed); this.onTop = true }
+    moveTop() { assert(this.visible && !this.destroyed); this.onTop = true; this.moves = (this.moves || 0) + 1 }
     hide() { this.visible = false }
     destroy() { this.destroyed = true; this.emit('closed') }
   }
@@ -73,7 +78,15 @@ function taskbarFixture() {
   const scope = {
     exports: {}, __dirname, process: { platform: 'win32' },
     global: { lx: { event_app: events, appSetting, player_status: state } },
-    require: id => id === 'electron' ? electron : require(id),
+    require: id => {
+      if (id === 'electron') return electron
+      if (id !== 'koffi') return require(id)
+      if (!shell) throw new Error('Native module unavailable')
+      return { load: name => {
+        assert.equal(name, 'user32.dll')
+        return { func: signature => shell[signature.match(/__stdcall (\w+)\(/)[1]] }
+      } }
+    },
   }
   vm.runInNewContext(ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
@@ -89,6 +102,61 @@ function taskbarFixture() {
   }
   return { win, events, messages, play, appSetting }
 }
+
+function taskbarShell(bytes) {
+  const shell = {
+    bytes, bar: 456, owner: 0, blocked: false, attempts: [],
+    FindWindowW(cls, title) {
+      assert.equal(cls, 'Shell_TrayWnd')
+      assert.equal(title, null)
+      return shell.bar
+    },
+    GetWindow(hwnd, cmd) {
+      assert.equal(hwnd, 123)
+      assert.equal(cmd, 4)
+      return shell.owner
+    },
+    [bytes === 8 ? 'SetWindowLongPtrW' : 'SetWindowLongW'](hwnd, index, owner) {
+      shell.attempts.push([hwnd, index, owner])
+      if (!shell.blocked) shell.owner = owner
+      return 0
+    },
+  }
+  return shell
+}
+
+test('开始菜单展开时歌词跟随任务栏层级，失焦、进度和恢复播放无需重复置顶', () => {
+  const shell = taskbarShell(8)
+  const { win, events, play, messages } = taskbarFixture(shell)
+  assert.equal(shell.owner, shell.bar)
+  events.emit('main_window_blur')
+  play({ progress: 1.5 })
+  play({ status: 'paused' })
+  assert.equal(win.visible, false)
+  play({ status: 'playing', lyricLineText: '下一句' })
+  assert.equal(win.visible, true)
+  assert.equal(messages.at(-1)[1], '下一句')
+  assert.deepEqual(shell.attempts, [[123, -8, 456]])
+  assert.equal(win.moves || 0, 0)
+})
+
+test('系统暂时拒绝关联时保留置顶，任务栏可用后重试，句柄变化时重新关联', () => {
+  const shell = taskbarShell(4)
+  shell.blocked = true
+  const { win, play } = taskbarFixture(shell)
+  assert.equal(win.moves, 1)
+  assert.equal(shell.owner, 0)
+  shell.blocked = false
+  play({ progress: 1.25 })
+  assert.equal(shell.owner, 456)
+  shell.owner = shell.bar = 0
+  play({ progress: 1.5 })
+  assert.equal(win.moves, 2)
+  shell.bar = 789
+  play({ progress: 1.75 })
+  assert.deepEqual(shell.attempts, [[123, -8, 456], [123, -8, 456], [123, -8, 789]])
+  assert.equal(shell.owner, 789)
+})
 
 test('任务栏歌词加载完立即显示，任务栏盖住窗口后失焦或后台播放进度都能恢复层级', () => {
   const { win, events, messages, play } = taskbarFixture()

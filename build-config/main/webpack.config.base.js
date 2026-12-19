@@ -18,6 +18,7 @@ module.exports = {
     'steam-user': 'steam-user',
     'steam-session': 'steam-session',
     'font-list': 'font-list',
+    koffi: 'koffi',
     'better-sqlite3': 'better-sqlite3',
     'electron-font-manager': 'electron-font-manager',
     bufferutil: 'bufferutil',
