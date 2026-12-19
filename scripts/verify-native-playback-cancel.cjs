@@ -31,11 +31,11 @@ function harness(holdCleanup = false) {
     'react-native-background-timer': { setTimeout: () => 1, clearTimeout() {} },
     '@/config': { defaultUrl: 'placeholder' }, '@/store/setting/state': { setting: {} }, '@/store/player/state': state,
   }
-  const context = { exports: {}, console: { log() {} }, global: { lx: {}, app_event: { playerError: () => events.push('error') } }, require: id => { if (!(id in dependencies)) throw Error(id); return dependencies[id] } }
+  const context = { exports: {}, console: { log() {} }, global: { lx: { playerStatus: { isInitialized: true } }, app_event: { playerError: () => events.push('error') } }, require: id => { if (!(id in dependencies)) throw Error(id); return dependencies[id] } }
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/plugins/player/playList.ts'), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText, context)
-  return { api: context.exports, events, gate, cleanup, cancel: () => { active = false; context.exports.cancelPlayMusic() }, shouldPlay: () => active }
+  return { api: context.exports, events, gate, cleanup, player, cancel: () => { active = false; context.exports.cancelPlayMusic() }, shouldPlay: () => active }
 }
 const song = { id: 'one', name: 'one', singer: 'artist', meta: {} }
 
@@ -67,6 +67,17 @@ test('安卓原生队列 add 尚未完成时取消，不再 skip/seek/play', asy
   h.cancel()
   h.gate.resolve()
   await flush()
+  assert.deepEqual(h.events, ['add'])
+})
+test('划掉时正在 add，迟到的旧曲目不能写回已清空的队列', async() => {
+  const h = harness()
+  h.api.playMusic(song, 'https://example.test/one.mp3', 0)
+  await flush()
+  h.api.resetPlaybackQueue()
+  h.gate.resolve()
+  await flush()
+  h.player.getCurrentTrack = async() => 0
+  assert.equal(await h.api.getCurrentTrack(), undefined)
   assert.deepEqual(h.events, ['add'])
 })
 test('安卓快速切歌串行处理，旧任务不启动，最新歌曲只播放一次', async() => {

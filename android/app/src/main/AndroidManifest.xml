@@ -40,6 +40,7 @@
       <meta-data android:name="lyricon_module_author" android:value="Nshpiter" />
       <meta-data android:name="lyricon_module_description" android:value="落音 原生状态栏歌词" />
       <service android:name="com.guichaguri.trackplayer.service.MusicService"
+        android:stopWithTask="true"
         android:foregroundServiceType="mediaPlayback" />
       <activity
         android:name=".MainActivity"

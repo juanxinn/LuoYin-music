@@ -5,8 +5,9 @@ import TrackPlayer, { State as TPState, Event as TPEvent } from 'react-native-tr
 import { isTempId, isEmpty } from './utils'
 // import { play as lrcPlay, pause as lrcPause } from '@/core/lyric'
 import { exitApp } from '@/core/common'
+import { log } from '@/utils/log'
 import { syncStatusBarLyricPlayback } from '@/core/statusBarLyric'
-import { getCurrentTrackId, isExpectedTrack } from './playList'
+import { getCurrentTrackId, isExpectedTrack, resetPlaybackQueue } from './playList'
 import { pause, play, playNext, playPrev } from '@/core/player/player'
 
 let isInitialized = false
@@ -29,6 +30,17 @@ const registerPlaybackService = async() => {
   if (isInitialized) return
 
   console.log('reg services...')
+  TrackPlayer.addEventListener('playback-task-removed' as TPEvent, () => {
+    // 原生服务已释放，取消异步取址和切歌，停止进度轮询。下次播放重新初始化。
+    global.lx.playerStatus.isInitialized = false
+    global.lx.playerTrackId = ''
+    resetPlaybackQueue()
+    void pause()
+    global.app_event.playerPause()
+    global.app_event.pause()
+    log.info('PLAYER_TASK_REMOVED')
+  })
+
   TrackPlayer.addEventListener(TPEvent.RemotePlay, () => {
     // console.log('remote-play')
     play()
