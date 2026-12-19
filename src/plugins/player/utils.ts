@@ -137,6 +137,7 @@ export interface NowPlayingTitles {
   lyric?: string
 }
 export const updateNowPlayingTitles = async(titles: NowPlayingTitles) => {
+  if (!global.lx.playerStatus.isInitialized) return
   console.log('set playing titles', titles)
   return TrackPlayer.updateNowPlayingTitles(titles)
 }
@@ -211,8 +212,8 @@ export const onStateChange = async(listener: (state: PlayStatus) => void) => {
 // export const playState = callback => TrackPlayer.addEventListener('playback-state', callback)
 
 export const updateOptions = async(options = {
-  // Whether the player should stop running when the app is closed on Android
-  stopWithApp: false,
+  // Android 仅在从最近任务移除时停止服务并释放媒体通知，回桌面和锁屏不触发。
+  stopWithApp: true,
 
   // An array of media controls capabilities
   // Can contain CAPABILITY_PLAY, CAPABILITY_PAUSE, CAPABILITY_STOP, CAPABILITY_SEEK_TO,

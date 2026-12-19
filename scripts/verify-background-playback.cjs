@@ -335,7 +335,10 @@ async function notificationCases() {
     'react-native-background-timer': {}, './playList': {}, '@/utils/fs': {}, '@/utils/tools': {}, './hook': {},
   })
   await api.updateOptions()
-  equal(options.stopWithApp, false, '后台继续播放')
+  equal(options.stopWithApp, true, '从最近任务划掉时由原生服务停止播放、释放通知')
+  const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
+  const serviceDeclaration = manifest.match(/<service\s+[^>]*android:name="com\.guichaguri\.trackplayer\.service\.MusicService"[^>]*>/)?.[0]
+  equal(serviceDeclaration?.includes('android:stopWithTask="true"'), true, '系统移除任务时直接结束播放服务，无需等待移除回调')
   for (const key of ['capabilities', 'notificationCapabilities', 'compactCapabilities']) {
     equal(options[key].includes(capability.Stop), false, `${key} 没有方块停止按钮`)
     equal(options[key].includes(capability.SkipToPrevious), true, `${key} 有上一首`)
@@ -350,14 +353,16 @@ async function notificationCases() {
   const appEvents = []
   let currentTrackId = 'real'
   let nativeState = 'Playing'
-  const lx = { playerStatus: {}, gettingUrlId: '', playerTrackId: 'real' }
+  const lx = { playerStatus: { isInitialized: true }, gettingUrlId: '', playerTrackId: 'real' }
+  let resets = 0
   const service = load('plugins/player/service.ts', {
     'react-native-track-player': { default: {
       getState: async () => nativeState,
       registerPlaybackService: callback => { factory = callback }, addEventListener: (key, callback) => events.set(key, callback),
     }, Event: eventNames, State: eventNames },
-    './utils': { isTempId: () => lx.playerTrackId === 'temp' }, './playList': { getCurrentTrackId: async () => currentTrackId, isExpectedTrack: id => id === 'real' }, '@/core/common': { exitApp: () => { exited++ } },
+    './utils': { isTempId: () => lx.playerTrackId === 'temp' }, './playList': { getCurrentTrackId: async () => currentTrackId, isExpectedTrack: id => id === 'real', resetPlaybackQueue: () => { resets++ } }, '@/core/common': { exitApp: () => { exited++ } },
     '@/core/player/player': { pause: async () => { paused++ } },
+    '@/utils/log': { log: { info() {} } },
     '@/core/statusBarLyric': { syncStatusBarLyricPlayback: async () => { lyricSync.push('refresh') } },
   }, { global: { lx, app_event: new Proxy({}, { get: (_, key) => () => appEvents.push(key) }) }, console: { log() {} } })
   service.default()
@@ -390,6 +395,14 @@ async function notificationCases() {
   await events.get('PlaybackTrackChanged')({ track: null })
   equal(appEvents.includes('playerPlaying'), true, '真实音乐先开始播放时也能清除加载监控')
   equal(lyricSync.length > beforeSwitch, true, 'Playing 先于曲目缓存更新到达时，必须补回词幕状态')
+  lx.gettingUrlId = 'pending'
+  events.get('playback-task-removed')()
+  equal(paused, 2, '划掉任务时也取消正在取址的歌曲')
+  equal(lx.playerStatus.isInitialized, false, '再次播放必须重新创建服务')
+  equal(lx.playerTrackId, '', '不沿用已释放的曲目编号')
+  equal(resets, 1, '仅移除任务时清空原生队列缓存')
+  equal(appEvents.at(-1), 'pause', '停止播放进度轮询')
+  equal(exited, 0, '划掉任务不强杀应用进程')
 }
 
 async function storageCases() {
@@ -441,12 +454,59 @@ async function permissionPromptCases() {
   }
 }
 
+async function reopenFileCase() {
+  let initialUrl = 'file:///one.wav'
+  let listeners = 0
+  const opened = []
+  const api = load('core/init/deeplink/index.ts', {
+    'react-native': { Linking: { getInitialURL: async () => initialUrl, addEventListener: () => { listeners++ } } },
+    '@/core/musicAccount/login': { isQQCallback: () => false },
+    './utils': {}, './musicAction': {}, './playerAction': {}, './songlistAction': {}, './syncAction': {},
+    '@/utils/fs': { stat: async path => ({ name: path }), extname: () => 'wav' },
+    './fileAction': { handleFileMusicAction: async file => opened.push(file.name) },
+  })
+  await api.initDeeplink()
+  initialUrl = 'content://music/two.wav'
+  await api.handleInitialUrl(true)
+  equal(opened.join(','), 'file:///one.wav,content://music/two.wav', '划掉后从文件管理器再次打开可直接播放')
+  equal(listeners, 1, '再次启动 Activity 不重复注册链接监听')
+}
+
+async function playbackDiagnosticsCase() {
+  const files = new Map([['/cache/error.log', 'regular log']])
+  const shared = []
+  const api = load('utils/log.ts', {
+    '@/utils/fs': {
+      temporaryDirectoryPath: '/cache',
+      existsFile: async path => files.has(path),
+      readFile: async path => files.get(path),
+      writeFile: async (path, content) => files.set(path, content),
+      unlink: async path => files.delete(path),
+    },
+    '@/utils/nativeModules/utils': { shareFile: async path => shared.push(files.get(path)) },
+  })
+  equal(await api.hasPlaybackDiagnostics(), false, '无诊断日志时不展示诊断导出入口')
+  equal(await api.getLogs(), 'regular log', '普通包仍可查看原有日志')
+  files.set('/cache/playback-task.previous.log', 'PLAYBACK_DIAG pause\n')
+  files.set('/cache/playback-task.log', 'PLAYBACK_DIAG background\n')
+  equal(await api.hasPlaybackDiagnostics(), true, '原生日志存在时单独导出')
+  await api.exportPlaybackDiagnostics('diagnostics')
+  equal(shared[0], 'PLAYBACK_DIAG pause\nPLAYBACK_DIAG background\n', '保留跨文件时间顺序且不分享其他错误日志')
+  await api.exportLogs('regular')
+  equal(shared[1], 'regular log', '普通导出不混入诊断数据')
+  await api.clearLogs()
+  equal(await api.getLogs(), '', '清空后不留下历史事件')
+  equal(files.has('/cache/playback-diagnostics.txt'), false, '清空时删除诊断导出副本')
+}
+
 async function main() {
   await permissionCases()
   await initializationCases()
   lyricCases()
   await bridgeCases()
   await notificationCases()
+  await reopenFileCase()
+  await playbackDiagnosticsCase()
   await permissionPromptCases()
   await storageCases()
   console.log(`PASS: ${checks} background playback / permission / lyric assertions`)

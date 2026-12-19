@@ -58,6 +58,23 @@ test('酷狗单曲映射拒绝多结果、错误歌曲 ID 和取消后的响应'
   await assert.rejects(stopped.getMusicInfos([{ hash: hash(1) }], { requireComplete: true, shouldCancel: () => cancelled }), /cancelled/)
 })
 
+test('酷狗旧分享链接固定尾页大小，91 首不重复第一首，拒绝重复页', async () => {
+  const rows = Array.from({ length: 91 }, (_, n) => ({ hash: hash(n + 1) }))
+  const link = 'https://m.kugou.com/test?page=1&pagesize=30'
+  const info = { info: [{ count: 91, name: 'test' }] }
+  const api = sdk('kg', url => {
+    const params = new URL(url).searchParams
+    const limit = Number(params.get('pagesize'))
+    const start = (Number(params.get('page')) - 1) * limit
+    return response({ list: { info: rows.slice(start, start + limit) } })
+  })
+  api.getMusicInfos = async (songs, options) => { assert.equal(options.requireComplete, true); return songs }
+  const result = await api.getUserListDetailByLink(info, link)
+  assert.equal(result.list[90].hash, hash(91))
+  const repeated = sdk('kg', () => response({ list: { info: rows.slice(0, 1) } }))
+  await assert.rejects(repeated.getUserListDetailByLink(info, link), /incomplete/)
+})
+
 test('酷狗新分享接口按实际偏移读完短页，保留总数和顺序', async () => {
   const offsets = []
   const api = sdk('kg', url => {

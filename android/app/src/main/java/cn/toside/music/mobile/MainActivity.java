@@ -1,6 +1,8 @@
 package cn.toside.music.mobile;
 
 import com.reactnativenavigation.NavigationActivity;
+import android.app.ActivityManager;
+import com.guichaguri.trackplayer.service.MusicService;
 import android.os.Bundle;
 import android.os.Build;
 import android.window.BackEvent;
@@ -87,6 +89,7 @@ public class MainActivity extends NavigationActivity {
 
   @Override protected void onResume() {
     super.onResume();
+    PlaybackDiagnostics.activity(this, "resume");
     GestureBarColor.refresh(this);
     settingsResumed = true;
     updateSettingsBackEnabled();
@@ -100,9 +103,34 @@ public class MainActivity extends NavigationActivity {
 
   @Override
   protected void onPause() {
+    PlaybackDiagnostics.activity(this, "pause");
     settingsResumed = false;
     updateSettingsBackEnabled();
     super.onPause();
+  }
+
+  @Override protected void onStop() {
+    PlaybackDiagnostics.activity(this, "stop");
+    super.onStop();
+  }
+
+  @Override protected void onDestroy() {
+    PlaybackDiagnostics.activity(this, "destroyActivity");
+    // 部分系统划掉后只销毁页面，未及时通知播放服务。冻结进程前在主线程同步释放。
+    if (isFinishing() && !isChangingConfigurations() && hasNoAppTasks()) {
+      MusicService.onLastTaskDismissed();
+    }
+    super.onDestroy();
+  }
+
+  private boolean hasNoAppTasks() {
+    try {
+      ActivityManager manager = getSystemService(ActivityManager.class);
+      return manager != null && manager.getAppTasks().isEmpty();
+    } catch (RuntimeException unavailable) {
+      // 无法确认任务是否消失时，仍交给系统 onTaskRemoved，避免误停后台播放。
+      return false;
+    }
   }
 
   private void startSettingsBack(float progress, int edge) {

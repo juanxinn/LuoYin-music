@@ -7,7 +7,7 @@ import initPlayer from './player'
 import dataInit from './dataInit'
 import initSync from './sync'
 import initCommonState from './common'
-import { initDeeplink } from './deeplink'
+import { handleInitialUrl, initDeeplink } from './deeplink'
 import { setApiSource } from '@/core/apiSource'
 import commonActions from '@/store/common/action'
 import settingState from '@/store/setting/state'
@@ -26,7 +26,7 @@ const handlePushedHomeScreen = async() => {
       // 启动后刷新远程版本清单，有新版本时弹窗提示。
       setTimeout(() => { void checkUpdate() }, 1500)
       void initDeeplink()
-    }
+    } else void handleInitialUrl(true)
   } else {
     if (isFirstPush) isFirstPush = false
     showPactModal()

@@ -69,15 +69,12 @@ export default {
     let ids = new Set()
     const list = []
     rawData.forEach(item => {
-      const key = item.Audioid + item.FileHash
-      if (ids.has(key)) return
-      ids.add(key)
-      list.push(this.filterData(item))
-      for (const childItem of item.Grp) {
-        const key = item.Audioid + item.FileHash
+      for (const song of [item, ...(Array.isArray(item.Grp) ? item.Grp : [])]) {
+        if (!song?.FileHash) continue
+        const key = String(song.Audioid) + '_' + song.FileHash.toUpperCase()
         if (ids.has(key)) continue
         ids.add(key)
-        list.push(this.filterData(childItem))
+        list.push(this.filterData(song))
       }
     })
     return list

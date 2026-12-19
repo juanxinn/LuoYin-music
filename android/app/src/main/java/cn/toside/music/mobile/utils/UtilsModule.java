@@ -35,6 +35,7 @@ import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
+import com.guichaguri.trackplayer.service.MusicService;
 
 import java.io.File;
 import java.io.OutputStream;
@@ -111,6 +112,7 @@ public class UtilsModule extends ReactContextBaseJavaModule {
   @Override
   public Map<String, Object> getConstants() {
     Map<String, Object> constants = new HashMap<>();
+    constants.put("audioOffloadBlocked", MusicService.AUDIO_OFFLOAD_BLOCKED);
     int uiMode = reactContext.getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK;
     constants.put("isAutomotive", uiMode == Configuration.UI_MODE_TYPE_CAR
         || reactContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE));
