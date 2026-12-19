@@ -90,6 +90,23 @@ test('原生返回绑定：焦点恢复重新绑定，弹窗/暂停撤销预览�
       check(activity.dispatcher.callback.enabled, "older Android must keep normal back");
       activity.dispatcher.callback.handleOnBackPressed();
       check(Collections.frequency(ReactContext.events, "commit") == 2, "normal back must reach JS once");
+      // 真机日志：任务 2001、2004 均在 destroyActivity 时已消失，没有收到 onTaskRemoved。
+      activity.onPause(); activity.onStop();
+      check(MusicService.dismissals == 0, "Home and screen off must preserve playback");
+      activity.onDestroy();
+      check(MusicService.dismissals == 0, "non-finishing destruction must preserve playback");
+      activity.finishing = true; activity.changing = true;
+      activity.onDestroy();
+      check(MusicService.dismissals == 0, "configuration changes must preserve playback");
+      activity.changing = false; activity.manager.tasks.add(1);
+      activity.onDestroy();
+      check(MusicService.dismissals == 0, "another task is still present");
+      activity.manager.tasks.clear(); activity.manager.unavailable = true;
+      activity.onDestroy();
+      check(MusicService.dismissals == 0, "query failure must not count as removal");
+      activity.manager.unavailable = false;
+      activity.onDestroy();
+      check(MusicService.dismissals == 1, "last task removed without a service callback must stop immediately");
       System.out.println("PASS: platform focus/resume/disable and legacy back");
     }
   }
@@ -109,7 +126,17 @@ test('原生返回绑定：焦点恢复重新绑定，弹窗/暂停撤销预览�
     void handleOnBackStarted(BackEventCompat e){} void handleOnBackProgressed(BackEventCompat e){} void handleOnBackCancelled(){} abstract void handleOnBackPressed();
   }
   class Dispatcher { OnBackPressedCallback callback; void addCallback(Object owner,OnBackPressedCallback c){callback=c;} void onBackPressed(){} }
+  class ActivityManager {
+    boolean unavailable; List<Integer> tasks = new ArrayList<>();
+    List<Integer> getAppTasks(){if (unavailable) throw new SecurityException(); return tasks;}
+  }
+  class MusicService { static int dismissals; static void onLastTaskDismissed(){dismissals++;} }
   class NavigationActivity {
+    boolean finishing, changing;
+    boolean isFinishing(){return finishing;} boolean isChangingConfigurations(){return changing;}
+    ActivityManager manager = new ActivityManager();
+    ActivityManager getSystemService(Class<ActivityManager> type){return manager;}
+    protected void onStop(){} protected void onDestroy(){}
     boolean focus=true; Dispatcher dispatcher=new Dispatcher(); OnBackInvokedDispatcher platform=new OnBackInvokedDispatcher();
     protected void onCreate(Bundle b){} protected void onResume(){} protected void onPause(){} public void onWindowFocusChanged(boolean focus){}
     boolean hasWindowFocus(){return focus;} Dispatcher getOnBackPressedDispatcher(){return dispatcher;}
@@ -118,6 +145,7 @@ test('原生返回绑定：焦点恢复重新绑定，弹窗/暂停撤销预览�
   class BackView { float progress; void dispatchProgress(float p){progress=p;} }
   class GestureBarColor { static void installEdgeToEdge(Object activity){} static void refresh(Object activity){} }
   class MotionTrace { static void log(String message){} }
+  class PlaybackDiagnostics { static void activity(MainActivity activity, String event){} }
   class MainApplication { MainApplication getReactNativeHost(){return this;} MainApplication getReactInstanceManager(){return this;} ReactContext getCurrentReactContext(){return new ReactContext();} }
   class WritableMap { String phase; void putString(String k,String v){phase=v;} void putDouble(String k,double v){} void putInt(String k,int v){} }
   class Arguments { static WritableMap createMap(){return new WritableMap();} }

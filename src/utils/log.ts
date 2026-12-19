@@ -2,6 +2,9 @@
 import { temporaryDirectoryPath, existsFile, appendFile, unlink, writeFile, readFile } from '@/utils/fs'
 
 const logPath = temporaryDirectoryPath + '/error.log'
+const playbackLog = temporaryDirectoryPath + '/playback-task.log'
+const previousPlaybackLog = temporaryDirectoryPath + '/playback-task.previous.log'
+const playbackExport = temporaryDirectoryPath + '/playback-diagnostics.txt'
 
 const logTools = {
   tempLog: [] as Array<{ time: string, type: 'LOG' | 'WARN' | 'ERROR', text: string }> | null,
@@ -26,12 +29,33 @@ export const init = async() => {
   return logTools.initLogFile()
 }
 
+export const hasPlaybackDiagnostics = async() => existsFile(playbackLog)
+
+const readPlaybackDiagnostics = async() => {
+  const previous = await existsFile(previousPlaybackLog) ? await readFile(previousPlaybackLog) : ''
+  return previous + await readFile(playbackLog)
+}
+
 export const getLogs = async() => {
-  return readFile(logPath)
+  const regular = await readFile(logPath)
+  if (!await hasPlaybackDiagnostics()) return regular
+  const playback = await readPlaybackDiagnostics()
+  return [regular, ...playback.trim().split('\n').slice(-50)].filter(Boolean).join('\n----lx log----\n')
 }
 
 export const clearLogs = async() => {
-  return unlink(logPath).then(async() => writeFile(logPath, ''))
+  await writeFile(logPath, '')
+  if (await hasPlaybackDiagnostics()) await writeFile(playbackLog, '')
+  for (const path of [previousPlaybackLog, playbackExport]) {
+    if (await existsFile(path)) await unlink(path)
+  }
+}
+
+// 只分享本次排查需要的原生状态，隔离常规错误日志中的账号或第三方源信息。
+export const exportPlaybackDiagnostics = async(shareTitle: string): Promise<void> => {
+  const { shareFile } = await import('@/utils/nativeModules/utils')
+  await writeFile(playbackExport, await readPlaybackDiagnostics())
+  await shareFile(playbackExport, shareTitle)
 }
 
 export const exportLogs = async(shareTitle: string): Promise<void> => {

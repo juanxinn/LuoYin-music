@@ -1,6 +1,6 @@
 import { memo, useRef, useState, useEffect } from 'react'
 import { View } from 'react-native'
-import { getLogs, clearLogs, exportLogs } from '@/utils/log'
+import { getLogs, clearLogs, exportLogs, hasPlaybackDiagnostics, exportPlaybackDiagnostics } from '@/utils/log'
 // import { gzip, ungzip } from 'pako'
 
 import SubTitle from '../../components/SubTitle'
@@ -15,6 +15,7 @@ export default memo(() => {
   const t = useI18n()
   const alertRef = useRef<ConfirmAlertType>(null)
   const [logText, setLogText] = useState('')
+  const [hasDiagnostics, setHasDiagnostics] = useState(false)
   const isUnmountedRef = useRef(true)
   const [isEnableSyncErrorLog, setIsEnableSyncErrorLog] = useState(global.lx.isEnableSyncLog)
   const [isEnableUserApiLog, setIsEnableUserApiLog] = useState(global.lx.isEnableUserApiLog)
@@ -60,6 +61,9 @@ export default memo(() => {
 
   useEffect(() => {
     isUnmountedRef.current = false
+    void hasPlaybackDiagnostics().then(available => {
+      if (!isUnmountedRef.current) setHasDiagnostics(available)
+    }).catch(() => {})
     return () => {
       isUnmountedRef.current = true
     }
@@ -76,6 +80,11 @@ export default memo(() => {
           <Button onPress={openLogModal}>{t('setting_other_log_btn_show')}</Button>
           <Button onPress={handleExportLog}>{t('setting_other_log_btn_export')}</Button>
         </View>
+        {hasDiagnostics && <View style={styles.btn}>
+          <Button onPress={() => {
+            void exportPlaybackDiagnostics(t('setting_other_log_btn_playback')).catch(error => { toast(String(error)) })
+          }}>{t('setting_other_log_btn_playback')}</Button>
+        </View>}
       </SubTitle>
       <ConfirmAlert
         ref={alertRef}

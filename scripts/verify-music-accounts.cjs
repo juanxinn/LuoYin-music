@@ -55,6 +55,70 @@ const kugouDetail = (n, audioId = n, extras = {}) => ({
   audio_info: { audio_id: String(audioId), hash: hash(n), filesize: '1024', timelength: '1000', filesize_320: '0', filesize_flac: '0', filesize_high: '0', ...extras },
 })
 
+test('酷狗详情组可含多个候选，优先精确文件且单曲无需专辑字段', async () => {
+  const single = kugouDetail(2)
+  delete single.album_info
+  delete single.audio_info.filesize_320
+  single.audio_info.filesize_high = 0
+  const sdk = loadKugouSongs(() => [[kugouDetail(1, 1, { hash_320: hash(2) }), single], [null, kugouDetail(3)]])
+  const result = await sdk.getMusicInfos([2, 3].map(n => ({ hash: hash(n) })), { requireComplete: true })
+  assert.equal(result.map(row => row.hash).join(','), [2, 3].map(hash).join(','))
+  assert.equal(result[0].albumName, '')
+  assert.deepEqual(Object.keys(result[0]._types), ['128k'])
+})
+
+test('酷狗账号歌单保留详情库未收录的文件，漏页和无凭据的缺歌仍拒绝同步，日志不包含账号或曲目信息', async () => {
+  const logs = []
+  let pages = [
+    [{ hash: '', filehash: hash(11).toLowerCase(), name: '歌手 - 私人歌曲 - 现场.flac', timelen: 89000, size: 1024, mixsongid: 42 }],
+    [{ hash: hash(12), audio_id: 12 }],
+  ]
+  const api = kg.createKugouApi(async (_url, init) => {
+    const page = JSON.parse(init.body).page
+    const info = pages[page - 1] ?? []
+    return response({ count: info.length, total: 2, info })
+  }, md5)
+  const sdk = loadKugouSongs(rows => {
+    assert.ok(rows.every(row => Object.keys(row).every(key => ['hash', 'audio_id'].includes(key))))
+    return rows.filter(row => row.hash === hash(12)).map(() => [kugouDetail(12)])
+  })
+  const playlists = load('src/core/musicAccount/playlists.ts', {
+    './qqCredentials': qq, '@/utils/qqAccountCatalog': {}, '@/utils/qqPlaylistTarget': {},
+    './cookies': {}, './requests': { fail: reason => { throw Error(reason) } },
+    '@/utils/musicSdk/tx/songList': {}, '@/utils/musicSdk/wy/songList': {}, '@/utils/musicSdk/kg/songList': sdk,
+    '@/utils': { toNewMusicInfo: row => ({ ...row, id: row.hash }) },
+    '@/utils/log': { log: { info: (...args) => logs.push(args), warn: (...args) => logs.push(args) } },
+    './kugou': { assertKugouSession: async () => {}, kugouApi: api },
+  })
+  const read = () => playlists.getAccountPlaylistTracks({ provider: 'kg', kugou: session }, '7')
+  const result = await read()
+  assert.equal(result.length, 2)
+  assert.equal(result[0].name, '私人歌曲 - 现场')
+  assert.equal(result[0].singer, '歌手')
+  assert.equal(result[0].songmid, hash(11))
+  assert.equal(result[0].interval, '89')
+  assert.equal(result[1].hash, hash(12))
+  pages = [pages[0]]
+  await assert.rejects(read(), /incomplete/)
+  pages = [[{ hash: hash(11) }, { hash: hash(12) }]]
+  await assert.rejects(read(), /incomplete/)
+  pages = [[{ name: '私人歌曲' }, { hash: hash(12) }]]
+  await assert.rejects(read(), /incomplete/)
+  assert.equal(logs[0][1].recovered, 1)
+  assert.equal(logs.slice(1).map(row => row[1].reason).join(','), 'missing_page,missing_detail,invalid_hash')
+  for (const value of [session.token, session.userId, hash(11), '私人歌曲', 'https:']) assert.ok(!JSON.stringify(logs).includes(value))
+})
+
+test('酷狗搜索分组按每首歌去重，保留不同版本和没有分组的结果', () => {
+  const sdk = load('src/utils/musicSdk/kg/musicSearch.js', {
+    './artwork': {}, '../../request': {}, '../../index': {}, '../utils': {},
+  }).default
+  sdk.filterData = row => row.Audioid
+  const row = n => ({ Audioid: n, FileHash: hash(n) })
+  const result = sdk.handleResult([{ ...row(1), Grp: [row(1), row(2)] }, row(2), row(3)])
+  assert.equal(result.join(','), '1,2,3')
+})
+
 test('酷狗同一歌曲的不同文件和音质不再按去重后的数量误报缺歌', async () => {
   const rows = [kugouDetail(1, 99), kugouDetail(2, 99)]
   const sdk = loadKugouSongs(() => rows.map(row => [row]))
@@ -101,9 +165,10 @@ test('账号导入和日推使用逐曲完整性校验，合法音质合并可�
       '@/utils/qqPlaylistTarget': load('src/utils/qqPlaylistTarget.ts'),
       './cookies': {}, './requests': { fail: (code = 'unavailable') => { throw Error(code) } }, './types': {},
       '@/utils/musicSdk/tx/songList': {}, '@/utils/musicSdk/wy/songList': {}, '@/utils/musicSdk/kg/songList': songList,
-      '@/utils': { toNewMusicInfo: row => row }, './kugou': {
+      '@/utils/log': { log: { warn() {} } },
+      '@/utils': { toNewMusicInfo: row => ({ ...row, id: row.hash }) }, './kugou': {
         assertKugouSession: async () => {},
-        kugouApi: { getPlaylistHashes: async () => [hash(1), hash(2)] },
+        kugouApi: { getPlaylistEntries: async () => [1, 2].map(n => ({ hash: hash(n) })) },
       },
     })
     read = () => playlists.getAccountPlaylistTracks({ provider: 'kg', kugou: session }, '7')

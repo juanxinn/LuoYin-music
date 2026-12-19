@@ -99,6 +99,16 @@ const runLinkAction = async(link: string) => {
   // }
 }
 
+// 划掉任务后进程可能仍在。新 Activity 的首个文件不会通过旧的 url 监听器送达。
+export const handleInitialUrl = async(filesOnly = false) => {
+  const initialUrl = await Linking.getInitialURL()
+  if (initialUrl == null) return
+  if (filesOnly && !/^(file|content):\/\//.test(initialUrl)) return
+  if (initialUrl.startsWith('qmusic://account-transfer')) return
+  if (isQQCallback(initialUrl)) return
+  await runLinkAction(initialUrl)
+}
+
 export const initDeeplink = async() => {
   Linking.addEventListener('url', ({ url }) => {
     // 配对码含短时密钥，只由账号页扫码/粘贴处理，禁止进入通用日志。
@@ -108,10 +118,5 @@ export const initDeeplink = async() => {
     void runLinkAction(url)
     console.log('deeplink', url)
   })
-  const initialUrl = await Linking.getInitialURL()
-  if (initialUrl == null) return
-  if (initialUrl.startsWith('qmusic://account-transfer')) return
-  if (isQQCallback(initialUrl)) return
-  console.log('deeplink', initialUrl)
-  void runLinkAction(initialUrl)
+  await handleInitialUrl()
 }

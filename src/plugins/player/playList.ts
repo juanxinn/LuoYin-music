@@ -7,7 +7,7 @@ import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 
 
-const list: LX.Player.Track[] = []
+let list: LX.Player.Track[] = []
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
 const httpRxp = /^(https?:\/\/.+|\/.+)/
@@ -122,6 +122,7 @@ export const getCurrentTrack = async() => {
 }
 
 export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: boolean, force = false) => {
+  if (!global.lx.playerStatus.isInitialized) return
   if (!force && isPlay == state.isPlaying) {
     const duration = await TrackPlayer.getDuration()
     if (state.prevDuration != duration) {
@@ -141,6 +142,7 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
 }
 
 export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Player.MusicInfo) => {
+  const currentList = list
   const tracks = buildTracks(musicInfo)
   const id = actionId = Math.random()
   // 与主动播放共用串行队列；启动期间用户选歌时，迟到的恢复任务不能覆盖新选择。
@@ -149,7 +151,7 @@ export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Pla
     // 恢复历史元数据不代表开始播放；先清除原生播放意图再装载占位曲目。
     await TrackPlayer.pause()
     if (id != actionId) return
-    await TrackPlayer.add(tracks).then(() => list.push(...tracks))
+    await TrackPlayer.add(tracks).then(() => currentList.push(...tracks))
     if (id != actionId) return
     const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
     if (id != actionId) return
@@ -161,11 +163,12 @@ export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Pla
 
 
 const handlePlayMusic = async(tracks: LX.Player.Track[], time: number, isCurrent: () => boolean) => {
+  const currentList = list
   const track = tracks[0]
   // await updateMusicInfo(track)
   const currentTrackIndex = await TrackPlayer.getCurrentTrack()
   if (!isCurrent()) return
-  await TrackPlayer.add(tracks).then(() => list.push(...tracks))
+  await TrackPlayer.add(tracks).then(() => currentList.push(...tracks))
   if (!isCurrent()) return
   const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
   if (!isCurrent()) return
@@ -202,7 +205,7 @@ const handlePlayMusic = async(tracks: LX.Player.Track[], time: number, isCurrent
   if (queue.length > 2) {
     const removeCount = queue.length - 2
     // 清理也留在串行队列中，防止迟到的删除操作影响下一首新加入的曲目。
-    await TrackPlayer.remove(Array(removeCount).fill(null).map((_, i) => i)).then(() => list.splice(0, removeCount)).catch(() => {})
+    await TrackPlayer.remove(Array(removeCount).fill(null).map((_, i) => i)).then(() => currentList.splice(0, removeCount)).catch(() => {})
   }
 }
 let playPromise = Promise.resolve()
@@ -210,6 +213,16 @@ let actionId = Math.random()
 let expectedTrackId: LX.Player.Track['id'] | undefined
 export const isExpectedTrack = (trackId: LX.Player.Track['id'] | undefined) => trackId != null && trackId === expectedTrackId
 export const cancelPlayMusic = () => { actionId = Math.random() }
+export const resetPlaybackQueue = () => {
+  cancelPlayMusic()
+  // 旧服务的 add/remove 即使迟到，也只能修改旧队列。
+  list = []
+  playPromise = Promise.resolve()
+  expectedTrackId = undefined
+  prevArtwork = undefined
+  state.isPlaying = false
+  state.prevDuration = -1
+}
 export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number, shouldPlay: () => boolean = () => true) => {
   const id = actionId = Math.random()
   const tracks = buildTracks(musicInfo, url)
@@ -227,6 +240,7 @@ export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: num
 // let duration = 0
 let prevArtwork: string | undefined
 const updateMetaInfo = async(mInfo: LX.Player.MusicInfo) => {
+  if (!global.lx.playerStatus.isInitialized) return
   const isShowNotificationImage = settingState.setting['player.isShowNotificationImage']
   // const mInfo = formatMusicInfo(musicInfo)
   // console.log('+++++updateMusicPic+++++', track.artwork, track.duration)

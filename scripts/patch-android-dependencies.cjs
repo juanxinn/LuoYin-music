@@ -2,13 +2,13 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-function patch(relative, before, after) {
+function patch(relative, before, after, replaceAll = false) {
   const file = path.join(__dirname, '..', 'node_modules', relative)
   const source = fs.readFileSync(file, 'utf8')
   const normalized = source.replace(/\r\n/g, '\n')
-  if (normalized.includes(after)) return
+  if (normalized.includes(after) && (!replaceAll || !normalized.includes(before))) return
   if (!normalized.includes(before)) throw new Error(`原生依赖已变化，请重新检查补丁：${relative}`)
-  const result = normalized.replace(before, after)
+  const result = replaceAll ? normalized.replaceAll(before, after) : normalized.replace(before, after)
   fs.writeFileSync(file, source.includes('\r\n') ? result.replace(/\n/g, '\r\n') : result)
 }
 
@@ -114,12 +114,153 @@ patch('@react-native/gradle-plugin/build.gradle.kts',
   '    allWarningsAsErrors = true',
   '    allWarningsAsErrors = false // Q-music: Gradle 8.11 compatibility')
 
+const trackPlayerJava = 'react-native-track-player/android/src/main/java/com/guichaguri/trackplayer/'
 // 系统再次 startService 时不能重建 MusicManager，否则旧播放实例与绑定对象脱节。
-patch('react-native-track-player/android/src/main/java/com/guichaguri/trackplayer/service/MusicService.java',
+patch(trackPlayerJava + 'service/MusicService.java',
   '        manager = new MusicManager(this);\n        handler = new Handler();',
   '        if (manager == null) {\n            manager = new MusicManager(this);\n            handler = new Handler();\n        }')
 
-const metadataManager = 'react-native-track-player/android/src/main/java/com/guichaguri/trackplayer/service/metadata/MetadataManager.java'
+// 任务移除时不要派发普通暂停事件，否则 JS 会刷新已销毁的通知。
+patch(trackPlayerJava + 'service/MusicService.java',
+  '    MusicManager manager;',
+  '    public static boolean taskRemoved;\n    MusicManager manager;')
+patch(trackPlayerJava + 'service/MusicService.java',
+  `            if (manager != null && manager.getPlayback() != null) {
+                manager.getPlayback().stop();
+            }
+            destroy();`,
+  `            taskRemoved = true;
+            emit("playback-task-removed", null);
+            destroy();
+            stopForeground(true);`)
+
+// 和 onTaskRemoved 在同一主线程检查、执行，避免后台轮询重新 startService 或访问失效的 binder。
+const musicModule = trackPlayerJava + 'module/MusicModule.java'
+// 系统直接停止服务时，断开连接可能早于 onDestroy。下次播放会主动重绑，旧连接在这里释放。
+patch(musicModule, '    public void onServiceDisconnected(ComponentName name) {\n        binder = null;',
+  `    public void onServiceDisconnected(ComponentName name) {
+        if (binder != null) getReactApplicationContext().unbindService(this);
+        binder = null;`)
+patch(musicModule, '        waitForConnection(() -> binder.setupPlayer(options, promise));',
+  '        waitForConnection(promise, () -> binder.setupPlayer(options, promise));')
+patch(musicModule, '    private void waitForConnection(Runnable r) {\n        if(binder != null) {\n            binder.post(r);',
+  `    private void waitForConnection(Promise callback, Runnable r) {
+        com.facebook.react.bridge.UiThreadUtil.runOnUiThread(() -> {
+            if (MusicService.taskRemoved) {
+                if (getReactApplicationContext().getLifecycleState() != com.facebook.react.common.LifecycleState.RESUMED) {
+                    callback.resolve(null);
+                    return;
+                }
+                MusicService.taskRemoved = false;
+                binder = null;
+                connecting = false;
+            }
+            connectOrRun(r);
+        });
+    }
+
+    private void connectOrRun(Runnable r) {
+        if(binder != null) {
+            r.run();`)
+// 其余 React 方法的 Promise 参数都名为 callback，任务移除后也要结束这些请求。
+patch(musicModule, 'waitForConnection(() ->', 'waitForConnection(callback, () ->', true)
+
+// 诊断只观察现有服务，不通过 JS 查询播放器（查询本身可能启动服务）。
+const musicService = trackPlayerJava + 'service/MusicService.java'
+patch(musicService, '    Handler handler;',
+  `    Handler handler;
+
+    public interface Observer {
+        void onEvent(MusicService service, String event);
+    }
+    public static Observer observer;
+    void trace(String event) {
+        if (observer != null) observer.onEvent(this, event);
+    }
+    public String playbackSnapshot() {
+        if (manager == null) return "released";
+        return "stopWithApp=" + manager.shouldStopWithApp() +
+            " session=" + manager.getMetadata().getSession().isActive() +
+            (manager.getPlayback() == null ? " noPlayer" :
+             " state=" + manager.getPlayback().getState() + " positionMs=" + manager.getPlayback().getPosition());
+    }`)
+patch(musicService, '    public int onStartCommand(Intent intent, int flags, int startId) {',
+  `    public int onStartCommand(Intent intent, int flags, int startId) {
+        trace(intent != null && Intent.ACTION_MEDIA_BUTTON.equals(intent.getAction()) ? "mediaButton" : "serviceStart");`)
+patch(musicService, '        super.onTaskRemoved(rootIntent);',
+  '        trace("onTaskRemoved");\n        super.onTaskRemoved(rootIntent);')
+patch(musicService, '            stopForeground(true);\n            stopSelf();',
+  '            stopForeground(true);\n            stopSelf();\n            trace("stopSelf");')
+patch(musicService, '        destroy();\n        stopForeground(true);',
+  '        destroy();\n        stopForeground(true);\n        trace("serviceDestroyed");')
+
+// 澎湃系统可能只发送 Activity.onDestroy。复用同一释放路径，不启动新服务，也不依赖 JS 调度。
+patch(musicService, '        super.onCreate();',
+  '        super.onCreate();\n        running = new java.lang.ref.WeakReference<>(this);')
+patch(musicService, '        super.onDestroy();',
+  '        if (running.get() == this) running.clear();\n        super.onDestroy();')
+patch(musicService, '        if (manager == null || manager.shouldStopWithApp()) {',
+  `        stopForTaskRemoval();
+    }
+
+    private static java.lang.ref.WeakReference<MusicService> running = new java.lang.ref.WeakReference<>(null);
+
+    public static void onLastTaskDismissed() {
+        MusicService service = running.get();
+        if (service == null || taskRemoved) return;
+        service.trace("lastTaskDismissed");
+        service.stopForTaskRemoval();
+    }
+
+    private void stopForTaskRemoval() {
+        if (taskRemoved && manager == null) return;
+        if (manager == null || manager.shouldStopWithApp()) {`)
+patch(trackPlayerJava + 'service/MusicManager.java', '        this.stopWithApp = stopWithApp;',
+  '        this.stopWithApp = stopWithApp;\n        service.trace("options");')
+patch(trackPlayerJava + 'service/MusicManager.java', '        service.emit(MusicEvents.PLAYBACK_STATE, bundle);',
+  '        service.trace("stateChanged");\n        service.emit(MusicEvents.PLAYBACK_STATE, bundle);')
+
+// stopWithTask 会让系统直接结束服务而跳过 onTaskRemoved。此时也要阻止旧请求唤醒服务。
+// 主动 destroy 已经清空 manager，Activity 先收到销毁时也不会二次通知。
+patch(musicService, '    public void onDestroy() {',
+  `    public void onDestroy() {
+        if (manager != null && manager.shouldStopWithApp() && !taskRemoved) {
+            taskRemoved = true;
+            trace("systemServiceStop");
+            emit("playback-task-removed", null);
+        }`)
+// 在释放缓存和播放器之前停止音频输出。先移除监听器，防止 pause/stop 回调触发 JS 队列处理。
+patch(trackPlayerJava + 'service/player/ExoPlayback.java', '    public void destroy() {',
+  `    public void silenceForTaskRemoval() {
+        player.removeListener(this);
+        player.setVolume(0f);
+        player.pause();
+        player.stop();
+    }
+
+    public void destroy() {`)
+patch(musicService, '            manager.destroy();',
+  `            if (taskRemoved && manager.getPlayback() != null) {
+                try {
+                    manager.getPlayback().silenceForTaskRemoval();
+                    trace("outputStopped");
+                } catch (RuntimeException error) {
+                    trace("outputStopError");
+                }
+            }
+            manager.destroy();`)
+
+// 小米 Android 17 划掉任务后可能继续输出已缓存的音乐。所有构建共用限制，保留用户原设置。
+patch(musicService, '    public static boolean taskRemoved;',
+  `    public static final boolean AUDIO_OFFLOAD_BLOCKED = android.os.Build.VERSION.SDK_INT == 37
+            && "Xiaomi".equalsIgnoreCase(android.os.Build.MANUFACTURER);
+    public static boolean taskRemoved;`)
+patch(trackPlayerJava + 'service/MusicManager.java',
+  '        boolean shouldEnableAudioOffload = options.getBoolean("audioOffload", true);',
+  `        boolean shouldEnableAudioOffload = options.getBoolean("audioOffload", true) && !MusicService.AUDIO_OFFLOAD_BLOCKED;
+        service.trace(shouldEnableAudioOffload ? "offloadAllowed" : "offloadDisabled");`)
+
+const metadataManager = trackPlayerJava + 'service/metadata/MetadataManager.java'
 // target 31+ 必须声明 PendingIntent 的可变性；打开播放器不需要可变 Intent。
 patch(metadataManager,
   'PendingIntent.getActivity(context, 0, openApp, PendingIntent.FLAG_CANCEL_CURRENT)',
