@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { EventEmitter } = require('node:events')
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript')
 const root=path.join(__dirname,'..')
 const file=fs.existsSync(path.join(root,'src/utils/lyricStatus.ts'))?'src/utils/lyricStatus.ts':'src/common/utils/lyricStatus.ts'
@@ -30,4 +31,100 @@ test('明确版本标签覆盖空歌词占位；实际歌词和未知空响应�
  for(const title of ['Piano (Instrumental)','【纯音乐】夜曲','Night - Instrumental','【Playlist】纯音乐｜治愈时刻']) assert.equal(isInstrumental({title,lyric:'暂无歌词'}),true,title)
  for(const lyric of ['', '暂无歌词', '加载失败', '[00:00]纯音乐，请欣赏\n[00:02]I miss you']) assert.equal(isInstrumental({title:'普通歌曲',lyric}),false)
  assert.equal(isInstrumental({title:'Night (Instrumental)',lyric:'[00:01]A real verse'}),false)
+})
+
+function taskbarFixture() {
+  const events = new EventEmitter()
+  const appSetting = { 'desktopLyric.taskbar': true, 'desktopLyric.taskbarPosition': 50 }
+  const state = { status: 'playing', name: '歌曲', lyricLineText: '当前句', progress: 1, playbackRate: 1 }
+  const screen = new EventEmitter()
+  screen.getPrimaryDisplay = () => ({
+    bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+    workArea: { x: 0, y: 0, width: 1920, height: 1032 },
+  })
+  const messages = []
+  let win
+  class BrowserWindow extends EventEmitter {
+    constructor(options) {
+      super()
+      win = this
+      this.visible = options.show
+      this.getBounds = () => options
+      this.webContents = Object.assign(new EventEmitter(), {
+        isDestroyed: () => this.destroyed,
+        isLoadingMainFrame: () => this.loading,
+        send: (...args) => messages.push(args),
+      })
+      assert.equal(options.focusable, false)
+    }
+    setMenu() {}
+    setIgnoreMouseEvents(ignore) { assert.equal(ignore, true) }
+    setAlwaysOnTop(enabled) { this.onTop = enabled }
+    async loadFile() { this.loading = true }
+    isVisible() { return this.visible }
+    isDestroyed() { return !!this.destroyed }
+    showInactive() { this.visible = true }
+    moveTop() { assert(this.visible && !this.destroyed); this.onTop = true }
+    hide() { this.visible = false }
+    destroy() { this.destroyed = true; this.emit('closed') }
+  }
+  const electron = { app: new EventEmitter(), nativeTheme: new EventEmitter(), screen, BrowserWindow }
+  const source = fs.readFileSync(path.join(root, 'src/main/modules/taskbarLyrics.ts'), 'utf8')
+  const scope = {
+    exports: {}, __dirname, process: { platform: 'win32' },
+    global: { lx: { event_app: events, appSetting, player_status: state } },
+    require: id => id === 'electron' ? electron : require(id),
+  }
+  vm.runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
+  }).outputText, scope)
+  scope.exports.setupTaskbarLyrics()
+  events.emit('main_window_inited')
+  win.webContents.emit('did-finish-load')
+  win.loading = false
+  win.webContents.emit('did-stop-loading')
+  const play = change => {
+    Object.assign(state, change)
+    events.emit('player_status', change)
+  }
+  return { win, events, messages, play, appSetting }
+}
+
+test('任务栏歌词加载完立即显示，任务栏盖住窗口后失焦或后台播放进度都能恢复层级', () => {
+  const { win, events, messages, play } = taskbarFixture()
+  assert.equal(win.visible, true)
+  assert.deepEqual(messages[0].slice(0, 2), ['taskbar-lyric', '当前句'])
+  win.onTop = false
+  events.emit('main_window_blur')
+  assert.equal(win.onTop, true)
+  win.onTop = false
+  play({ progress: 1.25 })
+  assert.equal(win.onTop, true)
+  assert.deepEqual(messages.slice(1), [['taskbar-clock', 1.25, 1]])
+  win.onTop = false
+  play({ lyricLineText: '下一句' })
+  assert.equal(win.onTop, true)
+  assert.equal(messages.at(-1)[1], '下一句')
+})
+
+test('暂停、全屏和关闭任务栏歌词后，失焦与进度事件不能重新置顶或显示窗口', () => {
+  const { win, events, play, appSetting } = taskbarFixture()
+  const checkHidden = () => {
+    events.emit('main_window_blur')
+    play({ progress: 2 })
+    assert.equal(win.visible, false)
+  }
+  play({ status: 'paused' })
+  checkHidden()
+  play({ status: 'playing' })
+  assert.equal(win.visible, true)
+  events.emit('main_window_fullscreen', true)
+  checkHidden()
+  events.emit('main_window_fullscreen', false)
+  assert.equal(win.visible, true)
+  appSetting['desktopLyric.taskbar'] = false
+  events.emit('updated_config', ['desktopLyric.taskbar'])
+  assert.equal(win.destroyed, true)
+  events.emit('main_window_blur')
+  play({ progress: 3 })
 })

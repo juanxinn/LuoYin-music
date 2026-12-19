@@ -53,7 +53,8 @@ export function setupTaskbarLyrics() {
       window.setMenu(null)
       window.setIgnoreMouseEvents(true)
       window.setAlwaysOnTop(true, 'pop-up-menu')
-      window.webContents.once('did-finish-load', update)
+      // did-finish-load 触发时主框架仍可能在加载，等下面的加载检查通过再发首行。
+      window.webContents.once('did-stop-loading', () => { if (win === window) update() })
       void window.loadFile(path.join(view, 'index.html')).catch(() => { if (win === window) close() })
       return
     }
@@ -62,8 +63,12 @@ export function setupTaskbarLyrics() {
     if (current.x !== bounds.x || current.y !== bounds.y || current.height !== bounds.height || current.width !== bounds.width) win.setBounds(bounds)
     win.webContents.send('taskbar-lyric', state.lyricLineText || state.name, state.lyricLineWords, nativeTheme.shouldUseDarkColorsForSystemIntegratedUI, bounds.height > bounds.width, state.progress, state.playbackRate)
     if (!win.isVisible()) win.showInactive()
+    win.moveTop()
   }
   global.lx.event_app.on('main_window_inited', () => { ready = true; update() })
+  global.lx.event_app.on('main_window_blur', () => {
+    if (win && !win.isDestroyed() && win.isVisible()) win.moveTop()
+  })
   global.lx.event_app.on('main_window_fullscreen', value => { fullscreen = value; update() })
   global.lx.event_app.on('main_window_close', () => { ready = false; close() })
   app.once('before-quit', () => { ready = false; close() })
@@ -74,6 +79,8 @@ export function setupTaskbarLyrics() {
     if (change.status != null || change.lyricLineText != null || change.lyricLineWords != null || change.name != null) update()
     else if (win && !win.isDestroyed() && !win.webContents.isDestroyed() && win.isVisible() && (change.progress != null || change.playbackRate != null)) {
       win.webContents.send('taskbar-clock', global.lx.player_status.progress, global.lx.player_status.playbackRate)
+      // 点击任务栏会让 Explorer 盖住仍然可见的置顶窗，播放器在后台时也要随播放进度恢复层级。
+      win.moveTop()
     }
   })
   screen.on('display-metrics-changed', update)
