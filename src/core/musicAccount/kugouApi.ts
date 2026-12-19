@@ -3,6 +3,16 @@
 export interface KugouSession { userId: string, token: string, mid: string, nickname: string, avatar: string }
 export interface KugouQr { key: string, image: string, mid: string, expiresAt: number }
 export interface KugouPlaylist { id: string, name: string, cover: string, count: number, kind: 'created' | 'favorite', isFavorite?: boolean, writable?: boolean }
+export interface KugouPlaylistEntry {
+  hash: string
+  audio_id?: string
+  name: string
+  singer: string
+  albumId: string
+  albumName: string
+  timelen: number
+  size: number
+}
 export interface KugouCaptchaAnswer { ticket: string, randstr: string }
 export type KugouCaptchaPresenter = (appId: string) => Promise<KugouCaptchaAnswer>
 class KugouApiError extends Error {
@@ -12,6 +22,24 @@ type Row = Record<string, any>
 type Fetch = (url: string, init: RequestInit) => Promise<Pick<Response, 'ok' | 'status' | 'json'> & { headers?: Pick<Headers, 'get'> }>
 const fail = (reason = 'unavailable'): never => { throw new Error(reason) }
 const numericId = (value: unknown) => /^\d+$/.test(String(value ?? '')) && !/^0+$/.test(String(value)) ? String(value) : ''
+const clean = (value: unknown) => typeof value == 'string' ? value.trim() : ''
+const playlistEntry = (row: Row): KugouPlaylistEntry => {
+  const hash = [row?.hash, row?.filehash, row?.file_hash, row?.hash_128, row?.audio_info?.hash]
+    .map(value => clean(value).toUpperCase()).find(value => /^[A-F0-9]{32}$/.test(value)) ?? ''
+  const filename = (clean(row?.name) || clean(row?.filename)).replace(/\.(mp3|flac|wav|m4a|ape|ogg)$/i, '')
+  const separator = filename.indexOf(' - ')
+  return {
+    hash,
+    // mixsongid 和 fileid 都不是 audio_id。
+    audio_id: numericId(row?.audio_id) || numericId(row?.audio_info?.audio_id) || undefined,
+    name: clean(row?.songname) || clean(row?.song_name) || (separator < 0 ? filename : filename.slice(separator + 3).trim()),
+    singer: clean(row?.author_name) || clean(row?.singername) || (separator < 0 ? '' : filename.slice(0, separator).trim()),
+    albumId: numericId(row?.album_id ?? row?.albuminfo?.id),
+    albumName: clean(row?.album_name ?? row?.albuminfo?.name),
+    timelen: Number(row?.timelen ?? row?.timelength) || 0,
+    size: Number(row?.size ?? row?.filesize) || 0,
+  }
+}
 const imageUrl = (value: unknown) => {
   const url = String(value ?? '').replace('{size}', '240')
   return /^https:\/\//i.test(url) ? url : /^http:\/\//i.test(url) ? url.replace(/^http:/i, 'https:') : ''
@@ -169,10 +197,10 @@ export const createKugouApi = (fetcher: Fetch, md5: (value: string) => string, e
     return fail('incomplete')
   }
 
-  const getPlaylistHashes = async(session: KugouSession, id: string, signal?: AbortSignal): Promise<string[]> => {
+  const getPlaylistEntries = async(session: KugouSession, id: string, signal?: AbortSignal): Promise<KugouPlaylistEntry[]> => {
     if (!numericId(id)) fail()
-    const hashes: string[] = []
-    const seen = new Set<string>()
+    const entries = new Map<string, KugouPlaylistEntry>()
+    let received = 0
     const pages = new Set<string>()
     let expected: number | undefined
     for (let page = 1; page <= 1000; page++) {
@@ -181,34 +209,38 @@ export const createKugouApi = (fetcher: Fetch, md5: (value: string) => string, e
       const rows: Row[] = data.info ?? data.list
       if (!Array.isArray(rows)) fail()
       // 接口忽略 page 或重复返回整页时，不能误将重复页计入总数后覆盖本地歌单。
-      const pageKey = md5(JSON.stringify(rows.map(row => row.hash ?? row.filehash ?? row.file_hash)))
-      if (rows.length && pages.has(pageKey)) fail('incomplete')
+      const batch = rows.map(playlistEntry)
+      const incomplete = (reason: string): never => {
+        throw Object.assign(new Error('incomplete'), { diagnostic: { reason, page, received, expected, rows: rows.length } })
+      }
+      const pageKey = md5(JSON.stringify(batch.map(item => item.hash)))
+      if (rows.length && pages.has(pageKey)) incomplete('repeat_page')
       pages.add(pageKey)
-      const rawTotal = data.count ?? data.total
+      const rawTotal = data.total ?? data.count
       if (rawTotal != null) {
         const total = Number(rawTotal)
-        if (!Number.isInteger(total) || total < 0 || (expected != null && total != expected)) fail('incomplete')
+        if (!Number.isSafeInteger(total) || total < 0 || (expected != null && total != expected)) incomplete('invalid_total')
         expected = total
       }
-      for (const row of rows) {
-        const hash = String(row.hash ?? row.filehash ?? row.file_hash ?? '').toUpperCase()
-        if (!/^[A-F0-9]{32}$/.test(hash)) fail('incomplete')
-        // 同一歌曲允许出现在歌单多次，分页完成后再去重。
-        hashes.push(hash)
-        seen.add(hash)
+      for (const entry of batch) {
+        if (!entry.hash) incomplete('invalid_hash')
+        const previous = entries.get(entry.hash)
+        if (!previous || (!previous.name && entry.name)) entries.set(entry.hash, entry)
       }
-      if (expected != null && hashes.length >= expected) {
-        if (hashes.length != expected) fail('incomplete')
-        return [...seen]
-      }
+      // 分页按原始行数计数，返回给播放器时才按文件去重。
+      received += batch.length
+      if (received == expected) return [...entries.values()]
+      if (expected != null && received > expected) incomplete('extra_rows')
       // 服务端可能限制每页数量；已知总数时不能把短页当成末页。
       if (!rows.length || (expected == null && rows.length < 300)) {
-        if (expected != null && hashes.length != expected) fail('incomplete')
-        return [...seen]
+        if (expected != null) incomplete('missing_page')
+        return [...entries.values()]
       }
     }
     return fail('incomplete')
   }
+  const getPlaylistHashes = async(session: KugouSession, id: string, signal?: AbortSignal) =>
+    (await getPlaylistEntries(session, id, signal)).map(item => item.hash)
   const addFavoriteSong = async(session: KugouSession, id: string, song: { hash: string, name: string, albumId?: string | number }) => {
     if (!numericId(id) || !/^[A-F0-9]{32}$/i.test(song.hash)) fail()
     // songId 是 audio_id，不是 mixsongid；以 hash 识别，不能混用两种编号。
@@ -272,5 +304,5 @@ export const createKugouApi = (fetcher: Fetch, md5: (value: string) => string, e
     }
   }
 
-  return { createQr, checkQr, getPlaylists, getPlaylistHashes, getDailyHashes, addFavoriteSong, verifySession, verifyAccess, getAccountProfile }
+  return { createQr, checkQr, getPlaylists, getPlaylistEntries, getPlaylistHashes, getDailyHashes, addFavoriteSong, verifySession, verifyAccess, getAccountProfile }
 }

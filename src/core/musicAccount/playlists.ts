@@ -7,6 +7,7 @@ import type { MusicAccountProvider } from './types'
 import qqSongList from '@/utils/musicSdk/tx/songList'
 import wySongList from '@/utils/musicSdk/wy/songList'
 import { toNewMusicInfo } from '@/utils'
+import { log } from '@/utils/log'
 import kgSongList from '@/utils/musicSdk/kg/songList'
 import { assertKugouSession, kugouApi, requireKugouSession } from './kugou'
 import type { KugouSession } from './kugouApi'
@@ -153,13 +154,45 @@ export const getAccountPlaylistTracks = async(session: PlaylistSession, id: stri
   const tracks: LX.Music.MusicInfoOnline[] = []
   if (session.provider == 'kg') {
     if (!session.kugou) fail('login_required')
-    const hashes = await kugouApi.getPlaylistHashes(session.kugou!, id, signal)
-    for (let offset = 0; offset < hashes.length; offset += 100) {
-      if (signal?.aborted) fail('cancelled')
-      const group = hashes.slice(offset, offset + 100)
-      const details = await kgSongList.getMusicInfos(group.map(hash => ({ hash })), { requireComplete: true, shouldCancel: () => !!signal?.aborted })
-      tracks.push(...details.map((item: unknown) => toNewMusicInfo(item) as LX.Music.MusicInfoOnline))
-      progress?.(tracks.length, hashes.length)
+    let offset = 0
+    let recovered = 0
+    const seen = new Set<string>()
+    try {
+      const entries = await kugouApi.getPlaylistEntries(session.kugou!, id, signal)
+      for (; offset < entries.length; offset += 100) {
+        if (signal?.aborted) fail('cancelled')
+        const group = entries.slice(offset, offset + 100)
+        const details = await kgSongList.getMusicInfos(group, {
+          requireComplete: true,
+          shouldCancel: () => !!signal?.aborted,
+          getFallback: (hash: string) => {
+            const item = group.find(entry => entry.hash == hash)
+            if (!item?.name) return
+            recovered++
+            return {
+              songname: item.name,
+              author_name: item.singer,
+              album_info: { album_id: item.albumId, album_name: item.albumName },
+              // 未收录的云文件沿用酷狗旧版 hash 标识，不冒用其他歌曲的 ID。
+              audio_info: { hash, audio_id: item.audio_id ?? hash, timelength: item.timelen, filesize: item.size },
+            }
+          },
+        })
+        for (const item of details) {
+          const track = toNewMusicInfo(item) as LX.Music.MusicInfoOnline
+          if (seen.has(track.id)) continue
+          seen.add(track.id)
+          tracks.push(track)
+        }
+        progress?.(offset + group.length, entries.length)
+      }
+      if (recovered) log.info('KG_SYNC', { recovered, total: entries.length })
+    } catch (error) {
+      // 仅记录校验阶段与计数，不写账号、歌名、文件 hash 或请求 URL。
+      if (error instanceof Error && error.message == 'incomplete') {
+        log.warn('KG_SYNC', { offset, ...('diagnostic' in error ? error.diagnostic as object : {}) })
+      }
+      throw error
     }
     await assertPlaylistSession(session)
     return tracks

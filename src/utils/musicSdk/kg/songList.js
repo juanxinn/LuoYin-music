@@ -296,7 +296,7 @@ export default {
     return result.body.info
   },
 
-  createTask(hashs) {
+  createTask(hashs, allCandidates = false) {
     let data = {
       area_code: '1',
       show_privilege: 1,
@@ -331,14 +331,14 @@ export default {
       },
     }).then(data => {
       if (!Array.isArray(data)) throw new Error('incomplete')
-      return data.map(group => Array.isArray(group) ? group[0] : group)
+      return allCandidates ? data.flat() : data.map(group => Array.isArray(group) ? group[0] : group)
     }))
   },
   /**
    * @param {Array<{ hash: string, audio_id?: string | number }>} list
-   * @param {{ requireComplete?: boolean, shouldCancel?: () => boolean }} [options]
+   * @param {{ requireComplete?: boolean, shouldCancel?: () => boolean, getFallback?: (hash: string) => any }} [options]
    */
-  async getMusicInfos(list, { requireComplete = false, shouldCancel = () => false } = {}) {
+  async getMusicInfos(list, { requireComplete = false, shouldCancel = () => false, getFallback } = {}) {
     const checkCancelled = () => { if (shouldCancel()) throw new Error('cancelled') }
     checkCancelled()
     if (!Array.isArray(list)) throw new Error('incomplete')
@@ -346,7 +346,7 @@ export default {
     if (requested.some(item => !/^[a-f0-9]{32}$/i.test(item.hash))) throw new Error('incomplete')
     if (!requested.length) return []
     const fetchDetails = async items => {
-      const rows = (await Promise.all(this.createTask(items))).flat()
+      const rows = (await Promise.all(this.createTask(items, requireComplete))).flat()
       checkCancelled()
       return rows
     }
@@ -355,14 +355,17 @@ export default {
 
     // 按文件 hash（包括不同音质）核对完整性，不能比较歌曲去重后的数量。
     const byHash = new Map()
-    const isValid = item => item?.audio_info && item.album_info && item.songname && item.audio_info.audio_id != null && /^[a-f0-9]{32}$/i.test(item.audio_info.hash)
-    const remember = items => {
+    const isValid = item => item?.audio_info && typeof item.songname == 'string' && item.songname.trim() &&
+      item.audio_info.audio_id != null && /^[a-f0-9]{32}$/i.test(item.audio_info.hash)
+    const remember = (items, onlyHash) => {
       for (const item of items) {
         if (!isValid(item)) continue
         for (const [key, value] of Object.entries(item.audio_info)) {
           if (/^hash(?:_|$)/.test(key) && typeof value == 'string' && /^[a-f0-9]{32}$/i.test(value)) {
             const hash = value.toUpperCase()
-            if (!byHash.has(hash)) byHash.set(hash, item)
+            if (onlyHash && hash != onlyHash) continue
+            const previous = byHash.get(hash)
+            if (!previous || (key == 'hash' && previous.audio_info.hash.toUpperCase() != hash)) byHash.set(hash, item)
           }
         }
       }
@@ -379,6 +382,8 @@ export default {
       checkCancelled()
       await Promise.all(unresolved.slice(index, index + 4).map(async request => {
         const details = (await fetchDetails([request])).filter(isValid)
+        remember(details, request.hash)
+        if (byHash.has(request.hash)) return
         if (details.length != 1) return
         const item = details[0]
         const canonical = item.audio_info.hash.toUpperCase()
@@ -387,8 +392,18 @@ export default {
         byHash.set(request.hash, item)
       }))
     }
+    // 详情库未收录的云文件只用原歌单同一 hash 的元数据补全。
+    for (const request of unresolved) {
+      if (byHash.has(request.hash)) continue
+      const fallback = getFallback?.(request.hash)
+      if (isValid(fallback) && fallback.audio_info.hash === request.hash) byHash.set(request.hash, fallback)
+    }
     const ordered = requested.map(item => byHash.get(item.hash))
-    if (ordered.some(item => !item)) throw new Error('incomplete')
+    if (ordered.some(item => !item)) {
+      throw Object.assign(new Error('incomplete'), {
+        diagnostic: { reason: 'missing_detail', requested: requested.length, missing: ordered.filter(item => !item).length },
+      })
+    }
     return this.filterData2(ordered)
   },
 
@@ -505,27 +520,31 @@ export default {
 
   async getUserListDetailByLink({ info }, link) {
     let listInfo = info['0']
-    let total = listInfo.count
-    let tasks = []
-    let page = 0
-    while (total) {
-      const limit = total > 90 ? 90 : total
-      total -= limit
-      page += 1
-      tasks.push(this.createHttp(link.replace(/pagesize=\d+/, 'pagesize=' + limit).replace(/page=\d+/, 'page=' + page), {
+    const total = Number(listInfo.count)
+    if (!Number.isSafeInteger(total) || total < 0 || total > 100000) throw new Error('incomplete')
+    const songs = []
+    const pages = new Set()
+    // 页码按固定 pagesize 计算偏移，尾页缩小 pagesize 会重复读取前面的歌曲。
+    const limit = Math.min(total, 90)
+    for (let page = 1; songs.length < total; page++) {
+      const data = await this.createHttp(link.replace(/pagesize=\d+/, 'pagesize=' + limit).replace(/page=\d+/, 'page=' + page), {
         headers: {
           'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 9_1 like Mac OS X) AppleWebKit/601.1.46 (KHTML, like Gecko) Version/9.0 Mobile/13B143 Safari/601.1',
           Referer: link,
         },
-      }).then(data => data.list.info))
+      })
+      const batch = data?.list?.info
+      if (!Array.isArray(batch) || !batch.length || songs.length + batch.length > total) throw new Error('incomplete')
+      const key = JSON.stringify(batch.map(item => item.hash))
+      if (pages.has(key)) throw new Error('incomplete')
+      pages.add(key)
+      songs.push(...batch)
     }
-    let result = await Promise.all(tasks).then(([...datas]) => datas.flat())
-    result = await this.getMusicInfos(result)
-    // console.log(result)
+    const result = await this.getMusicInfos(songs, { requireComplete: true })
     return {
       list: result,
-      page,
-      limit: this.listDetailLimit,
+      page: 1,
+      limit: Math.max(total, this.listDetailLimit),
       total: result.length,
       source: 'kg',
       info: {
@@ -895,7 +914,7 @@ export default {
       ids.add(id)
       const types = []
       const _types = {}
-      if (item.audio_info.filesize !== '0') {
+      if (Number(item.audio_info.filesize) > 0 && item.audio_info.hash) {
         let size = sizeFormate(parseInt(item.audio_info.filesize))
         types.push({ type: '128k', size, hash: item.audio_info.hash })
         _types['128k'] = {
@@ -903,7 +922,7 @@ export default {
           hash: item.audio_info.hash,
         }
       }
-      if (item.audio_info.filesize_320 !== '0') {
+      if (Number(item.audio_info.filesize_320) > 0 && item.audio_info.hash_320) {
         let size = sizeFormate(parseInt(item.audio_info.filesize_320))
         types.push({ type: '320k', size, hash: item.audio_info.hash_320 })
         _types['320k'] = {
@@ -911,7 +930,7 @@ export default {
           hash: item.audio_info.hash_320,
         }
       }
-      if (item.audio_info.filesize_flac !== '0') {
+      if (Number(item.audio_info.filesize_flac) > 0 && item.audio_info.hash_flac) {
         let size = sizeFormate(parseInt(item.audio_info.filesize_flac))
         types.push({ type: 'flac', size, hash: item.audio_info.hash_flac })
         _types.flac = {
@@ -919,7 +938,7 @@ export default {
           hash: item.audio_info.hash_flac,
         }
       }
-      if (item.audio_info.filesize_high !== '0') {
+      if (Number(item.audio_info.filesize_high) > 0 && item.audio_info.hash_high) {
         let size = sizeFormate(parseInt(item.audio_info.filesize_high))
         types.push({ type: 'flac24bit', size, hash: item.audio_info.hash_high })
         _types.flac24bit = {
@@ -930,11 +949,11 @@ export default {
       list.push({
         singer: decodeName(item.author_name),
         name: decodeName(item.songname),
-        albumName: decodeName(item.album_info.album_name),
-        albumId: item.album_info.album_id,
+        albumName: decodeName(item.album_info?.album_name ?? ''),
+        albumId: item.album_info?.album_id ?? '',
         songmid: item.audio_info.audio_id,
         source: 'kg',
-        interval: formatPlayTime(parseInt(item.audio_info.timelength) / 1000),
+        interval: formatPlayTime((parseInt(item.audio_info.timelength) || 0) / 1000),
         img: getKugouArtwork(item),
         lrc: null,
         hash: item.audio_info.hash,
