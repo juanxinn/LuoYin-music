@@ -307,7 +307,7 @@ test('相同歌曲的并发搜索可以分别取消，空结果允许下次重�
 test('单个平台搜索超时或返回坏数据时，其他平台匹配的歌曲仍可用', async() => {
   const result = Object.freeze({ name: ' 测试 ', source: 'wy', interval: '03:15' })
   const sdk = load('src/utils/musicSdk/index.js', {
-    './bi': {}, './kw': {}, './tx': {}, './xm': {}, './qs': {}, './api-source': {},
+    './bi': {}, './kw': {}, './tx': {}, './xm': {}, './api-source': {},
     '../musicRequest': requestTimeout(15),
     './kg': { musicSearch: { search: () => new Promise(() => {}) } },
     './mg': { musicSearch: { search: () => ({ list: 'bad' }) } },

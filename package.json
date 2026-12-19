@@ -46,8 +46,7 @@
     "test:playback-session": "node --test scripts/verify-playback-session.cjs scripts/verify-playback-recovery.cjs",
     "test:bilibili": "node --test scripts/verify-bilibili.cjs",
     "test:recognition": "node --test scripts/verify-music-recognition.cjs",
-    "test:mobile-followup": "node --test scripts/verify-mobile-followup.cjs scripts/verify-lyric-status.cjs",
-    "test:qishui": "node --test scripts/verify-qishui-source.cjs"
+    "test:mobile-followup": "node --test scripts/verify-mobile-followup.cjs scripts/verify-lyric-status.cjs"
   },
   "engines": {
     "node": ">= 18",
