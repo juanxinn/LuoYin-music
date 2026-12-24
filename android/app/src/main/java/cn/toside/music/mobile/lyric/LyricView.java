@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.OrientationEventListener;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 import com.facebook.react.bridge.Arguments;
@@ -48,9 +49,14 @@ public class LyricView extends Activity implements View.OnTouchListener {
   private float widthPercentage = 1f;
 
   private float preY = 0;
+  private float downX = 0;
+  private float downY = 0;
+  private boolean touchMoved = false;
+  private final int touchSlop;
   // private static boolean isVibrated = false;
 
   private boolean isLock = false;
+  private boolean isBackgroundHidden = false;
   private boolean isSingleLine = false;
   private boolean isShowToggleAnima = false;
   private String unplayColor = "rgba(255, 255, 255, 1)";
@@ -79,6 +85,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
     this.reactContext = reactContext;
     this.lyricEvent = lyricEvent;
     fixViewPositionHandler = new Handler();
+    touchSlop = ViewConfiguration.get(reactContext).getScaledTouchSlop();
   }
 
   private void listenOrientationEvent() {
@@ -324,20 +331,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
     //  ? WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
     //  : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
     layoutParams.flags = getLayoutParamsFlags();
-    if (isLock) {
-      textView.setBackgroundColor(Color.TRANSPARENT);
-
-      // 修复 Android 12 的穿透点击问题
-      if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
-        layoutParams.alpha = 0.8f;
-      }
-    } else {
-      textView.setBackgroundResource(R.drawable.rounded_corner);
-
-      if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
-        layoutParams.alpha = 1.0f;
-      }
-    }
+    updateBackground();
 
     // TYPE_SYSTEM_ALERT  系统提示,它总是出现在应用程序窗口之上
     // TYPE_SYSTEM_OVERLAY   系统顶层窗口。显示在其他一切内容之上。此窗口不能获得输入焦点，否则影响锁屏
@@ -427,6 +421,9 @@ public class LyricView extends Activity implements View.OnTouchListener {
         // 获取按下时的X，Y坐标
         lastX = event.getRawX();
         lastY = event.getRawY();
+        downX = lastX;
+        downY = lastY;
+        touchMoved = false;
 
         preY = lastY;
         break;
@@ -434,6 +431,8 @@ public class LyricView extends Activity implements View.OnTouchListener {
         // 获取移动时的X，Y坐标
         nowX = event.getRawX();
         nowY = event.getRawY();
+        if (!touchMoved && Math.hypot(nowX - downX, nowY - downY) > touchSlop) touchMoved = true;
+        if (!touchMoved) break;
         if (preY == 0){
           preY = nowY;
         }
@@ -476,12 +475,17 @@ public class LyricView extends Activity implements View.OnTouchListener {
         //根据移动的位置来判断
         // dy = 0;
         tranY = 0;
-        float percentageX = (float)layoutParams.x / (float) maxWidth * 100f;
-        float percentageY = (float)layoutParams.y / (float) maxHeight * 100f;
-        if (percentageX != prevViewPercentageX || percentageY != prevViewPercentageY) {
-          prevViewPercentageX = percentageX / 100f;
-          prevViewPercentageY = percentageY / 100f;
-          sendPositionEvent(percentageX, percentageY);
+        if (!touchMoved) {
+          isBackgroundHidden = !isBackgroundHidden;
+          updateBackground();
+        } else {
+          float percentageX = (float)layoutParams.x / (float) maxWidth * 100f;
+          float percentageY = (float)layoutParams.y / (float) maxHeight * 100f;
+          if (percentageX != prevViewPercentageX || percentageY != prevViewPercentageY) {
+            prevViewPercentageX = percentageX / 100f;
+            prevViewPercentageY = percentageY / 100f;
+            sendPositionEvent(percentageX, percentageY);
+          }
         }
         break;
     }
@@ -493,10 +497,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
     if (windowManager == null || textView == null) return;
     layoutParams.flags = getLayoutParamsFlags();
 
-    if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
-      layoutParams.alpha = 0.8f;
-    }
-    textView.setBackgroundColor(Color.TRANSPARENT);
+    updateBackground();
     windowManager.updateViewLayout(textView, layoutParams);
   }
 
@@ -505,11 +506,19 @@ public class LyricView extends Activity implements View.OnTouchListener {
     if (windowManager == null || textView == null) return;
     layoutParams.flags = getLayoutParamsFlags();
 
-    if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
-      layoutParams.alpha = 1.0f;
-    }
-    textView.setBackgroundResource(R.drawable.rounded_corner);
+    updateBackground();
     windowManager.updateViewLayout(textView, layoutParams);
+  }
+
+  private void updateBackground() {
+    if (textView == null) return;
+    if (isLock || isBackgroundHidden) textView.setBackgroundColor(Color.TRANSPARENT);
+    else textView.setBackgroundResource(R.drawable.rounded_corner);
+
+    // Keep the Android 12 overlay workaround only while the lyric is locked.
+    if (layoutParams != null && Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
+      layoutParams.alpha = isLock ? 0.8f : 1.0f;
+    }
   }
 
   public void setColor(String unplayColor, String playedColor, String shadowColor) {

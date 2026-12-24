@@ -7,8 +7,10 @@ import { exitApp } from './utils/nativeModules/utils'
 import { windowSizeTools } from './utils/windowSizeTools'
 import { listenLaunchEvent } from './navigation/regLaunchedEvent'
 import { tipDialog } from './utils/tools'
+import { flushPendingNotificationActions, initNotificationActionListener } from '@/core/player/notificationAction'
 
 console.log('starting app...')
+initNotificationActionListener()
 listenLaunchEvent()
 
 void Promise.all([getFontSize(), windowSizeTools.init()]).then(async([fontSize]) => {
@@ -53,7 +55,7 @@ void Promise.all([getFontSize(), windowSizeTools.init()]).then(async([fontSize])
     // import('@/utils/nativeModules/cryptoTest')
 
     await navigations.pushHomeScreen().then(() => {
-      void handlePushedHomeScreen()
+      void Promise.resolve(handlePushedHomeScreen()).then(flushPendingNotificationActions)
     }).catch((err: any) => {
       void tipDialog({
         title: 'Error',

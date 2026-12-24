@@ -1208,6 +1208,7 @@
   "favorite_default_tip": "Tap the heart to save or unsave. Long-press it or use More to choose other local or cloud playlists.",
   "favorite_save": "Save",
   "favorite_saved": "Saved",
+  "favorite_removed": "Removed from favorites",
   "favorite_default_toggle": "Save or unsave in the default playlist",
   "favorite_default_failed": "Could not update favorites. Please retry.",
   "search_sort_relevance": "Relevance",

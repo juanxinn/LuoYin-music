@@ -288,3 +288,82 @@ patch(metadataManager,
 patch(metadataManager,
   '        updatePlayback(isPlaying);',
   '        updatePlayback(Utils.isPlaying(playback.getState()));')
+
+// Add the favorite and lyrics controls around the existing transport actions.
+// Native notification actions launch MainActivity with an action which the UI
+// runtime consumes after its player/list state is initialized.
+const trackPlayerResourceDirectory = path.join(__dirname, '..', 'node_modules', 'react-native-track-player', 'android', 'src', 'main', 'res', 'drawable')
+fs.mkdirSync(trackPlayerResourceDirectory, { recursive: true })
+const trackPlayerActionResources = {
+  'ic_favorite_outline.xml': `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M20.84,4.61a5.5,5.5 0,0 0,-7.78 0L12,5.67 10.94,4.61a5.5,5.5 0,0 0,-7.78 7.78l1.06,1.06L12,21.23l7.78,-7.78 1.06,-1.06a5.5,5.5 0,0 0,0 -7.78zM19.42,10.97L12,18.39 4.58,10.97a3.5,3.5 0,1 1,4.95 -4.95L12,8.5l2.47,-2.48a3.5,3.5 0,1 1,4.95 4.95z" />
+  </vector>`,
+  'ic_lyrics.xml': `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M19,3H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM19,19H5V5h14v14zM7,7h10v2H7zM7,11h10v2H7zM7,15h6v2H7z" />
+  </vector>`,
+}
+for (const [name, content] of Object.entries(trackPlayerActionResources)) {
+  const file = path.join(trackPlayerResourceDirectory, name)
+  if (!fs.existsSync(file)) fs.writeFileSync(file, content + '\n')
+}
+
+const buttonEvents = trackPlayerJava + 'service/metadata/ButtonEvents.java'
+patch(buttonEvents,
+  'import android.annotation.SuppressLint;',
+  'import android.annotation.SuppressLint;\nimport android.content.Intent;')
+patch(buttonEvents,
+  '\n}',
+  `
+    @Override
+    public void onCustomAction(String action, Bundle extras) {
+        String notificationAction;
+        if ("luoyin.favorite".equals(action)) notificationAction = "favorite";
+        else if ("luoyin.lyrics".equals(action)) notificationAction = "lyrics";
+        else return;
+
+        Intent launch = service.getPackageManager().getLaunchIntentForPackage(service.getPackageName());
+        if (launch == null) return;
+        launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        launch.putExtra("cn.toside.music.mobile.notification_action", notificationAction);
+        service.startActivity(launch);
+    }
+}`)
+
+patch(metadataManager,
+  '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;',
+  '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;\n' +
+  '    private Action favoriteAction, lyricsAction;')
+patch(metadataManager,
+  '            // Update the action mask for the compact view',
+  `            favoriteAction = createAppAction("收藏", "favorite", R.drawable.ic_favorite_outline, 3101);
+            lyricsAction = createAppAction("词", "lyrics", R.drawable.ic_lyrics, 3102);
+
+            // Update the action mask for the compact view`)
+patch(metadataManager,
+  '        addAction(previousAction, PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS, compact);',
+  `        if (favoriteAction != null) builder.addAction(favoriteAction);
+        addAction(previousAction, PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS, compact);`)
+patch(metadataManager,
+  '        addAction(nextAction, PlaybackStateCompat.ACTION_SKIP_TO_NEXT, compact);',
+  `        addAction(nextAction, PlaybackStateCompat.ACTION_SKIP_TO_NEXT, compact);
+        if (lyricsAction != null) builder.addAction(lyricsAction);`)
+patch(metadataManager,
+  '        pb.setBufferedPosition(playback.getBufferedPosition());',
+  `        pb.setBufferedPosition(playback.getBufferedPosition());
+        pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
+                "luoyin.favorite", "收藏", R.drawable.ic_favorite_outline).build());
+        pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
+                "luoyin.lyrics", "词", R.drawable.ic_lyrics).build());`)
+patch(metadataManager,
+  '    private Action createAction(List<Integer> caps, long action, String title, int icon) {',
+  `    private Action createAppAction(String title, String action, int icon, int requestCode) {
+        Intent intent = service.getPackageManager().getLaunchIntentForPackage(service.getPackageName());
+        if (intent == null) return null;
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra("cn.toside.music.mobile.notification_action", action);
+        PendingIntent pendingIntent = PendingIntent.getActivity(service, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Action(icon, title, pendingIntent);
+    }
+
+    private Action createAction(List<Integer> caps, long action, String title, int icon) {`)

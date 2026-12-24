@@ -12,8 +12,9 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableMap;
+import com.facebook.react.bridge.LifecycleEventListener;
 
-public class LyricModule extends ReactContextBaseJavaModule {
+public class LyricModule extends ReactContextBaseJavaModule implements LifecycleEventListener {
   private final ReactApplicationContext reactContext;
   Lyric lyric;
   // final Map<String, Object> constants = new HashMap<>();
@@ -23,10 +24,13 @@ public class LyricModule extends ReactContextBaseJavaModule {
   float playbackRate = 1;
 
   private int listenerCount = 0;
+  private boolean desktopLyricHiddenForApp = false;
+  private boolean hostResumed = false;
 
   LyricModule(ReactApplicationContext reactContext) {
     super(reactContext);
     this.reactContext = reactContext;
+    reactContext.addLifecycleEventListener(this);
 
     // constants.put("THEME_GREEN", "#07c556");
     // constants.put("THEME_YELLOW", "#fffa12");
@@ -69,12 +73,40 @@ public class LyricModule extends ReactContextBaseJavaModule {
   public void showDesktopLyric(ReadableMap data, Promise promise) {
     if (lyric == null) lyric = new Lyric(reactContext, isShowTranslation, isShowRoma, playbackRate);
     lyric.showDesktopLyric(Arguments.toBundle(data), promise);
+    if (hostResumed && lyric.hideDesktopLyricForApp()) desktopLyricHiddenForApp = true;
   }
 
   @ReactMethod
   public void hideDesktopLyric(Promise promise) {
     if (lyric != null) lyric.hideDesktopLyric();
+    desktopLyricHiddenForApp = false;
     promise.resolve(null);
+  }
+
+  @Override
+  public void onHostPause() {
+    hostResumed = false;
+    if (!desktopLyricHiddenForApp || lyric == null) return;
+    desktopLyricHiddenForApp = false;
+    lyric.restoreDesktopLyricForApp();
+  }
+
+  @Override
+  public void onHostResume() {
+    hostResumed = true;
+    if (lyric != null && lyric.hideDesktopLyricForApp()) desktopLyricHiddenForApp = true;
+  }
+
+  @Override
+  public void onHostDestroy() { }
+
+  @ReactMethod
+  public void consumePendingNotificationAction(Promise promise) {
+    String action = reactContext.getSharedPreferences("luoyin_notification_actions", 0)
+        .getString("pending_action", "");
+    reactContext.getSharedPreferences("luoyin_notification_actions", 0).edit()
+        .remove("pending_action").apply();
+    promise.resolve(action);
   }
 
   @ReactMethod

@@ -53,14 +53,25 @@ test('原生媒体会话：暂停预加载显示播放键，暂停进度不外�
     static class PlaybackStateCompat {
       static final int STATE_NONE=0, STATE_STOPPED=1, STATE_PAUSED=2, STATE_PLAYING=3, STATE_BUFFERING=6, STATE_CONNECTING=8;
       static final long ACTION_PLAY=1, ACTION_PAUSE=2, ACTION_PLAY_PAUSE=4;
+      static class CustomAction {
+        String id;
+        CustomAction(String value) { id=value; }
+        static class Builder {
+          String id;
+          Builder(String value, String title, int icon) { id=value; }
+          CustomAction build() { return new CustomAction(id); }
+        }
+      }
       static class Builder {
-        int state; float speed; long actions;
+        int state; float speed; long actions; java.util.List<String> customActions=new java.util.ArrayList<>();
         void setActions(long value) { actions=value; }
         void setState(int value, long position, float rate) { state=value; speed=rate; }
         void setBufferedPosition(long position) {}
+        void addCustomAction(CustomAction value) { customActions.add(value.id); }
         Builder build() { return this; }
       }
     }
+    static class R { static class drawable { static final int ic_favorite_outline=1, ic_lyrics=2; } }
     static class ExoPlayback {
       int state;
       ExoPlayback(int value) {state=value;}
@@ -76,6 +87,7 @@ test('原生媒体会话：暂停预加载显示播放键，暂停进度不外�
         if(result.state != (state==8?2:state)) throw new AssertionError("Incorrect session state: "+state);
         if(result.speed != (state==3?1.5f:0f)) throw new AssertionError("Incorrect position extrapolation: "+state);
         if(result.actions != 7) throw new AssertionError("Missing transport capabilities");
+        if(!result.customActions.equals(java.util.Arrays.asList("luoyin.favorite", "luoyin.lyrics"))) throw new AssertionError("Missing notification actions: "+result.customActions);
       }
       System.out.println("PASS: six native playback states");
     }

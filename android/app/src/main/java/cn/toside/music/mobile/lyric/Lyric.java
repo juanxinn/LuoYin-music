@@ -188,6 +188,18 @@ public class Lyric extends LyricPlayer {
     }
   }
 
+  public boolean hideDesktopLyricForApp() {
+    if (!isShowLyricView || lyricView == null || lyricView.textView == null) return false;
+    lyricView.destroyView();
+    return true;
+  }
+
+  public void restoreDesktopLyricForApp() {
+    if (!isShowLyricView || lyricView == null || lyricView.textView != null) return;
+    lyricView.showLyricView();
+    handleGetCurrentLyric(lastLine);
+  }
+
   private void refreshLyric() {
     if (!isRunPlayer) return;
     ArrayList<String> extendedLyrics = new ArrayList<>(2);

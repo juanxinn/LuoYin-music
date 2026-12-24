@@ -1208,6 +1208,7 @@
   "favorite_default_tip": "点爱心直接收藏，再点取消。长按爱心或使用更多菜单，可选择其他本地或云端歌单。",
   "favorite_save": "收藏",
   "favorite_saved": "已收藏",
+  "favorite_removed": "已取消收藏",
   "favorite_default_toggle": "收藏／取消收藏到默认目录",
   "favorite_default_failed": "收藏操作失败，请重试",
   "search_sort_relevance": "综合",
