@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import com.facebook.react.bridge.Arguments;
@@ -18,7 +20,7 @@ import java.util.List;
 import java.util.Objects;
 
 public class Lyric extends LyricPlayer {
-  LyricView lyricView = null;
+  volatile LyricView lyricView = null;
   LyricEvent lyricEvent = null;
   ReactApplicationContext reactAppContext;
 
@@ -28,9 +30,10 @@ public class Lyric extends LyricPlayer {
   List lines = new ArrayList();
   boolean isShowTranslation;
   boolean isShowRoma;
-  boolean isShowLyricView = false;
+  volatile boolean isShowLyricView = false;
   boolean isSendLyricTextEvent = false;
-  boolean isScreenOff = false;
+  volatile boolean isScreenOff = false;
+  private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
   String lyricText = "";
   String translationText = "";
   String romaLyricText = "";
@@ -106,6 +109,11 @@ public class Lyric extends LyricPlayer {
   private boolean isDisableAutoPause() {
     return !isRunPlayer || isSendLyricTextEvent;
   }
+  private void runOnMainThread(Runnable action) {
+    if (Looper.myLooper() == Looper.getMainLooper()) action.run();
+    else mainThreadHandler.post(action);
+  }
+
   private void handleScreenOff() {
     isScreenOff = true;
     if (isDisableAutoPause()) return;
@@ -130,7 +138,13 @@ public class Lyric extends LyricPlayer {
 
   private void setCurrentLyric(String lyric, ArrayList<String> extendedLyrics) {
     if (isShowLyricView && !isScreenOff && lyricView != null) {
-      lyricView.setLyric(lyric, extendedLyrics);
+      LyricView targetView = lyricView;
+      ArrayList<String> targetExtendedLyrics = new ArrayList<>(extendedLyrics);
+      mainThreadHandler.post(() -> {
+        if (isShowLyricView && !isScreenOff && lyricView == targetView) {
+          targetView.setLyric(lyric, targetExtendedLyrics);
+        }
+      });
     }
     if (isSendLyricTextEvent) {
       WritableMap params = Arguments.createMap();
@@ -163,29 +177,51 @@ public class Lyric extends LyricPlayer {
   }
 
   public void showDesktopLyric(Bundle options, Promise promise) {
-    if (isShowLyricView) return;
-    if (lyricEvent == null) lyricEvent = new LyricEvent(reactAppContext);
-    isShowLyricView = true;
-    if (lyricView == null) lyricView = new LyricView(reactAppContext, lyricEvent);
-    try {
-      lyricView.showLyricView(options);
-    } catch (Exception e) {
-      promise.reject(e);
-      Log.e("Lyric", e.getMessage());
-      return;
-    }
-    isRunPlayer = true;
-    promise.resolve(null);
+    runOnMainThread(() -> {
+      if (isShowLyricView) {
+        promise.resolve(null);
+        return;
+      }
+      if (lyricEvent == null) lyricEvent = new LyricEvent(reactAppContext);
+      isShowLyricView = true;
+      if (lyricView == null) lyricView = new LyricView(reactAppContext, lyricEvent);
+      try {
+        lyricView.showLyricView(options);
+      } catch (Exception e) {
+        isShowLyricView = false;
+        promise.reject(e);
+        Log.e("Lyric", e.getMessage());
+        return;
+      }
+      isRunPlayer = true;
+      promise.resolve(null);
+    });
   }
 
-  public void hideDesktopLyric() {
-    if (!isShowLyricView) return;
-    isShowLyricView = false;
-    pausePlayer();
-    if (lyricView != null) {
-      lyricView.destroy();
-      lyricView = null;
-    }
+  public void hideDesktopLyric(Promise promise) {
+    runOnMainThread(() -> {
+      if (isShowLyricView) {
+        isShowLyricView = false;
+        pausePlayer();
+        if (lyricView != null) {
+          lyricView.destroy();
+          lyricView = null;
+        }
+      }
+      promise.resolve(null);
+    });
+  }
+
+  public boolean hideDesktopLyricForApp() {
+    if (!isShowLyricView || lyricView == null || lyricView.textView == null) return false;
+    lyricView.destroyView();
+    return true;
+  }
+
+  public void restoreDesktopLyricForApp() {
+    if (!isShowLyricView || lyricView == null || lyricView.textView != null) return;
+    lyricView.showLyricView();
+    handleGetCurrentLyric(lastLine);
   }
 
   private void refreshLyric() {
@@ -226,33 +262,27 @@ public class Lyric extends LyricPlayer {
   }
 
   public void lockLyric() {
-    if (lyricView == null) return;
-    lyricView.lockView();
+    runOnMainThread(() -> { if (lyricView != null) lyricView.lockView(); });
   }
 
   public void unlockLyric() {
-    if (lyricView == null) return;
-    lyricView.unlockView();
+    runOnMainThread(() -> { if (lyricView != null) lyricView.unlockView(); });
   }
 
   public void setMaxLineNum(int maxLineNum) {
-    if (lyricView == null) return;
-    lyricView.setMaxLineNum(maxLineNum);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setMaxLineNum(maxLineNum); });
   }
 
   public void setWidth(int width) {
-    if (lyricView == null) return;
-    lyricView.setWidth(width);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setWidth(width); });
   }
 
   public void setSingleLine(boolean singleLine) {
-    if (lyricView == null) return;
-    lyricView.setSingleLine(singleLine);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setSingleLine(singleLine); });
   }
 
   public void setShowToggleAnima(boolean showToggleAnima) {
-    if (lyricView == null) return;
-    lyricView.setShowToggleAnima(showToggleAnima);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setShowToggleAnima(showToggleAnima); });
   }
 
   public void toggleTranslation(boolean isShowTranslation) {
@@ -266,22 +296,18 @@ public class Lyric extends LyricPlayer {
   }
 
   public void setPlayedColor(String unplayColor, String playedColor, String shadowColor) {
-    if (lyricView == null) return;
-    lyricView.setColor(unplayColor, playedColor, shadowColor);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setColor(unplayColor, playedColor, shadowColor); });
   }
 
   public void setAlpha(float alpha) {
-    if (lyricView == null) return;
-    lyricView.setAlpha(alpha);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setAlpha(alpha); });
   }
 
   public void setTextSize(float size) {
-    if (lyricView == null) return;
-    lyricView.setTextSize(size);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setTextSize(size); });
   }
 
   public void setLyricTextPosition(String positionX, String positionY) {
-    if (lyricView == null) return;
-    lyricView.setLyricTextPosition(positionX, positionY);
+    runOnMainThread(() -> { if (lyricView != null) lyricView.setLyricTextPosition(positionX, positionY); });
   }
 }

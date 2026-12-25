@@ -42,6 +42,7 @@
       <service android:name="com.guichaguri.trackplayer.service.MusicService"
         android:stopWithTask="true"
         android:foregroundServiceType="mediaPlayback" />
+      <receiver android:name=".lyric.NotificationActionReceiver" android:exported="false" />
       <activity
         android:name=".MainActivity"
         android:enableOnBackInvokedCallback="true"
