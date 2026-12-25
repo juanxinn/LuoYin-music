@@ -311,23 +311,37 @@ const buttonEvents = trackPlayerJava + 'service/metadata/ButtonEvents.java'
 patch(buttonEvents,
   'import android.annotation.SuppressLint;',
   'import android.annotation.SuppressLint;\nimport android.content.Intent;')
-patch(buttonEvents,
-  '\n}',
-  `
-    @Override
+const legacyButtonAction = `        Intent launch = service.getPackageManager().getLaunchIntentForPackage(service.getPackageName());
+        if (launch == null) return;
+        launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        launch.putExtra("cn.toside.music.mobile.notification_action", notificationAction);
+        service.startActivity(launch);`
+const legacyDirectButtonAction = '        LyricModule.dispatchNotificationAction(service, notificationAction);'
+const broadcastButtonAction = `        Intent notificationIntent = new Intent();
+        notificationIntent.setClassName(service, "cn.toside.music.mobile.lyric.NotificationActionReceiver");
+        notificationIntent.putExtra("cn.toside.music.mobile.notification_action", notificationAction);
+        service.sendBroadcast(notificationIntent);`
+const customButtonAction = `    @Override
     public void onCustomAction(String action, Bundle extras) {
         String notificationAction;
         if ("luoyin.favorite".equals(action)) notificationAction = "favorite";
         else if ("luoyin.lyrics".equals(action)) notificationAction = "lyrics";
         else return;
 
-        Intent launch = service.getPackageManager().getLaunchIntentForPackage(service.getPackageName());
-        if (launch == null) return;
-        launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        launch.putExtra("cn.toside.music.mobile.notification_action", notificationAction);
-        service.startActivity(launch);
-    }
-}`)
+${broadcastButtonAction}
+    }`
+let buttonSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', buttonEvents), 'utf8').replace(/\r\n/g, '\n')
+if (buttonSource.includes('import cn.toside.music.mobile.lyric.LyricModule;')) {
+  patch(buttonEvents, 'import cn.toside.music.mobile.lyric.LyricModule;', '', true)
+  buttonSource = buttonSource.replace('import cn.toside.music.mobile.lyric.LyricModule;', '')
+}
+if (buttonSource.includes(legacyDirectButtonAction)) {
+  patch(buttonEvents, legacyDirectButtonAction, broadcastButtonAction)
+} else if (buttonSource.includes(legacyButtonAction)) {
+  patch(buttonEvents, legacyButtonAction, broadcastButtonAction)
+} else if (!buttonSource.includes(broadcastButtonAction)) {
+  patch(buttonEvents, '\n}', `\n${customButtonAction}\n}`)
+}
 
 patch(metadataManager,
   '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;',
@@ -354,9 +368,8 @@ patch(metadataManager,
                 "luoyin.favorite", "收藏", R.drawable.ic_favorite_outline).build());
         pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
                 "luoyin.lyrics", "词", R.drawable.ic_lyrics).build());`)
-patch(metadataManager,
-  '    private Action createAction(List<Integer> caps, long action, String title, int icon) {',
-  `    private Action createAppAction(String title, String action, int icon, int requestCode) {
+const metadataPath = path.join(__dirname, '..', 'node_modules', metadataManager)
+const legacyAppAction = `    private Action createAppAction(String title, String action, int icon, int requestCode) {
         Intent intent = service.getPackageManager().getLaunchIntentForPackage(service.getPackageName());
         if (intent == null) return null;
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -364,6 +377,29 @@ patch(metadataManager,
         PendingIntent pendingIntent = PendingIntent.getActivity(service, requestCode, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Action(icon, title, pendingIntent);
-    }
-
-    private Action createAction(List<Integer> caps, long action, String title, int icon) {`)
+    }`
+const classAppAction = `    private Action createAppAction(String title, String action, int icon, int requestCode) {
+        Intent intent = new Intent(service, cn.toside.music.mobile.lyric.NotificationActionReceiver.class);
+        intent.putExtra("cn.toside.music.mobile.notification_action", action);
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(service, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Action(icon, title, pendingIntent);
+    }`
+const broadcastAppAction = `    private Action createAppAction(String title, String action, int icon, int requestCode) {
+        Intent intent = new Intent();
+        intent.setClassName(service, "cn.toside.music.mobile.lyric.NotificationActionReceiver");
+        intent.putExtra("cn.toside.music.mobile.notification_action", action);
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(service, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Action(icon, title, pendingIntent);
+    }`
+let metadataSource = fs.readFileSync(metadataPath, 'utf8').replace(/\r\n/g, '\n')
+if (!metadataSource.includes(broadcastAppAction)) {
+  if (metadataSource.includes(classAppAction)) patch(metadataManager, classAppAction, broadcastAppAction)
+  else if (metadataSource.includes(legacyAppAction)) patch(metadataManager, legacyAppAction, broadcastAppAction)
+  else patch(metadataManager,
+    '    private Action createAction(List<Integer> caps, long action, String title, int icon) {',
+    `${broadcastAppAction}\n\n    private Action createAction(List<Integer> caps, long action, String title, int icon) {`)
+} else if (metadataSource.includes(legacyAppAction)) {
+  patch(metadataManager, legacyAppAction, '', true)
+}

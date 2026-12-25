@@ -154,6 +154,7 @@ test('原生返回绑定：焦点恢复重新绑定，弹窗/暂停撤销预览�
   class BackView { float progress; void dispatchProgress(float p){progress=p;} }
   class GestureBarColor { static void installEdgeToEdge(Object activity){} static void refresh(Object activity){} }
   class MotionTrace { static void log(String message){} }
+  class LyricModule { static void dispatchNotificationAction(NavigationActivity activity,String action){} }
   class PlaybackDiagnostics { static void activity(MainActivity activity, String event){} }
   class MainApplication { MainApplication getReactNativeHost(){return this;} MainApplication getReactInstanceManager(){return this;} ReactContext getCurrentReactContext(){return new ReactContext();} }
   class WritableMap { String phase; void putString(String k,String v){phase=v;} void putDouble(String k,double v){} void putInt(String k,int v){} }

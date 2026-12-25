@@ -21,10 +21,10 @@ import com.facebook.react.modules.core.DeviceEventManagerModule;
 import cn.toside.music.mobile.utils.SettingsBackViewManager.BackView;
 import cn.toside.music.mobile.utils.GestureBarColor;
 import cn.toside.music.mobile.utils.MotionTrace;
+import cn.toside.music.mobile.lyric.LyricModule;
 
 public class MainActivity extends NavigationActivity {
   private static final String NOTIFICATION_ACTION_KEY = "cn.toside.music.mobile.notification_action";
-  private static final String NOTIFICATION_ACTION_EVENT = "luoyin-notification-action";
   private OnBackPressedCallback settingsBack;
   private boolean settingsGesture = false;
   private BackView settingsBackView;
@@ -72,19 +72,8 @@ public class MainActivity extends NavigationActivity {
     if (intent == null) return;
     String action = intent.getStringExtra(NOTIFICATION_ACTION_KEY);
     if (action == null || action.isEmpty()) return;
-
-    getSharedPreferences("luoyin_notification_actions", MODE_PRIVATE).edit()
-        .putString("pending_action", action).commit();
     intent.removeExtra(NOTIFICATION_ACTION_KEY);
-
-    ReactContext context = ((MainApplication) getApplication()).getReactNativeHost()
-        .getReactInstanceManager().getCurrentReactContext();
-    if (context == null || !context.hasActiveCatalystInstance()) return;
-
-    WritableMap event = Arguments.createMap();
-    event.putString("action", action);
-    context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter.class)
-        .emit(NOTIFICATION_ACTION_EVENT, event);
+    LyricModule.dispatchNotificationAction(this, action);
   }
 
   private void updateSettingsBackEnabled() {

@@ -2,7 +2,7 @@ import { NativeEventEmitter, NativeModules } from 'react-native'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
 import { toggleLocalFavorite } from '@/core/localFavorite'
-import { checkDesktopLyricOverlayPermission, hideDesktopLyric, openDesktopLyricOverlayPermissionActivity, showDesktopLyric } from '@/core/desktopLyric'
+import { checkDesktopLyricOverlayPermission, hideDesktopLyric, showDesktopLyric } from '@/core/desktopLyric'
 import { updateSetting } from '@/core/common'
 import { toast } from '@/utils/tools'
 
@@ -11,8 +11,9 @@ const ACTION_EVENT = 'luoyin-notification-action'
 const pendingActions: string[] = []
 let ready = false
 let listenerRegistered = false
+let processingActions = false
+let pendingActionRead = Promise.resolve()
 const favoriteState = { pending: false }
-const lyricState = { pending: false }
 
 const handleNotificationAction = async(action: string) => {
   if (action == 'favorite') {
@@ -35,8 +36,7 @@ const handleNotificationAction = async(action: string) => {
     return
   }
 
-  if (action != 'lyrics' || lyricState.pending) return
-  lyricState.pending = true
+  if (action != 'lyrics') return
   try {
     if (settingState.setting['desktopLyric.enable']) {
       await hideDesktopLyric()
@@ -46,47 +46,52 @@ const handleNotificationAction = async(action: string) => {
     try {
       await checkDesktopLyricOverlayPermission()
     } catch {
-      await openDesktopLyricOverlayPermissionActivity()
+      toast(global.i18n.t('desktop_lyric_enable_failed'))
       return
     }
     await showDesktopLyric()
     updateSetting({ 'desktopLyric.enable': true })
   } catch {
     toast(global.i18n.t('desktop_lyric_enable_failed'))
-  } finally {
-    lyricState.pending = false
   }
 }
 
-const enqueueAction = (action: string) => {
-  if (!action) return
-  if (!ready) {
-    pendingActions.push(action)
-    return
+const drainActions = async() => {
+  if (!ready || processingActions) return
+  processingActions = true
+  try {
+    while (pendingActions.length) {
+      const action = pendingActions.shift()
+      if (action) await handleNotificationAction(action)
+    }
+  } finally {
+    processingActions = false
+    if (ready && pendingActions.length) void drainActions()
   }
-  void handleNotificationAction(action)
+}
+
+const consumePendingActions = async() => {
+  pendingActionRead = pendingActionRead.catch(() => {}).then(async() => {
+    const actions = await LyricModule.consumePendingNotificationAction() as string
+    if (actions) pendingActions.push(...actions.split('\n').filter(Boolean))
+    void drainActions()
+  })
+  await pendingActionRead
 }
 
 export const initNotificationActionListener = () => {
   if (listenerRegistered) return
   listenerRegistered = true
-  // The native activity persists the action before emitting it. Consuming the
-  // preference here also covers a cold start where JavaScript was not ready.
+  // Actions are persisted by the native broadcast receiver before it signals JS.
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   const emitter = new NativeEventEmitter(LyricModule)
   emitter.addListener(ACTION_EVENT, () => {
-    void LyricModule.consumePendingNotificationAction().then((action: string) => {
-      enqueueAction(action)
-    })
+    void consumePendingActions()
   })
 }
 
 export const flushPendingNotificationActions = async() => {
-  const action = await LyricModule.consumePendingNotificationAction() as string
-  if (action) pendingActions.push(action)
+  await consumePendingActions()
   ready = true
-  while (pendingActions.length) {
-    const next = pendingActions.shift()
-    if (next) void handleNotificationAction(next)
-  }
+  void drainActions()
 }

@@ -9,6 +9,7 @@ import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Display;
@@ -84,7 +85,7 @@ public class LyricView extends Activity implements View.OnTouchListener {
   LyricView(ReactApplicationContext reactContext, LyricEvent lyricEvent) {
     this.reactContext = reactContext;
     this.lyricEvent = lyricEvent;
-    fixViewPositionHandler = new Handler();
+    fixViewPositionHandler = new Handler(Looper.getMainLooper());
     touchSlop = ViewConfiguration.get(reactContext).getScaledTouchSlop();
   }
 
