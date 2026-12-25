@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import com.facebook.react.bridge.Arguments;
@@ -31,6 +33,7 @@ public class Lyric extends LyricPlayer {
   boolean isShowLyricView = false;
   boolean isSendLyricTextEvent = false;
   boolean isScreenOff = false;
+  private final Handler mainThreadHandler = new Handler(Looper.getMainLooper());
   String lyricText = "";
   String translationText = "";
   String romaLyricText = "";
@@ -130,7 +133,13 @@ public class Lyric extends LyricPlayer {
 
   private void setCurrentLyric(String lyric, ArrayList<String> extendedLyrics) {
     if (isShowLyricView && !isScreenOff && lyricView != null) {
-      lyricView.setLyric(lyric, extendedLyrics);
+      LyricView targetView = lyricView;
+      ArrayList<String> targetExtendedLyrics = new ArrayList<>(extendedLyrics);
+      mainThreadHandler.post(() -> {
+        if (isShowLyricView && !isScreenOff && lyricView == targetView) {
+          targetView.setLyric(lyric, targetExtendedLyrics);
+        }
+      });
     }
     if (isSendLyricTextEvent) {
       WritableMap params = Arguments.createMap();

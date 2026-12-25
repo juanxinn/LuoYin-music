@@ -1,9 +1,9 @@
 import { NativeEventEmitter, NativeModules } from 'react-native'
-import commonState from '@/store/common/state'
 import playerState from '@/store/player/state'
+import settingState from '@/store/setting/state'
 import { toggleLocalFavorite } from '@/core/localFavorite'
-import { pushPlayDetailScreen } from '@/navigation/navigation'
-import { popTo } from '@/navigation/utils'
+import { checkDesktopLyricOverlayPermission, hideDesktopLyric, openDesktopLyricOverlayPermissionActivity, showDesktopLyric } from '@/core/desktopLyric'
+import { updateSetting } from '@/core/common'
 import { toast } from '@/utils/tools'
 
 const { LyricModule } = NativeModules
@@ -12,6 +12,7 @@ const pendingActions: string[] = []
 let ready = false
 let listenerRegistered = false
 const favoriteState = { pending: false }
+const lyricState = { pending: false }
 
 const handleNotificationAction = async(action: string) => {
   if (action == 'favorite') {
@@ -34,18 +35,27 @@ const handleNotificationAction = async(action: string) => {
     return
   }
 
-  if (action != 'lyrics') return
-  const openLyrics = (attempt = 0) => {
-    const homeId = commonState.componentIds.home
-    if (!homeId) {
-      if (attempt < 30) setTimeout(() => { openLyrics(attempt + 1) }, 100)
+  if (action != 'lyrics' || lyricState.pending) return
+  lyricState.pending = true
+  try {
+    if (settingState.setting['desktopLyric.enable']) {
+      await hideDesktopLyric()
+      updateSetting({ 'desktopLyric.enable': false })
       return
     }
-    const detailId = commonState.componentIds.playDetail
-    if (detailId) void popTo(detailId)
-    else pushPlayDetailScreen(homeId)
+    try {
+      await checkDesktopLyricOverlayPermission()
+    } catch {
+      await openDesktopLyricOverlayPermissionActivity()
+      return
+    }
+    await showDesktopLyric()
+    updateSetting({ 'desktopLyric.enable': true })
+  } catch {
+    toast(global.i18n.t('desktop_lyric_enable_failed'))
+  } finally {
+    lyricState.pending = false
   }
-  openLyrics()
 }
 
 const enqueueAction = (action: string) => {
