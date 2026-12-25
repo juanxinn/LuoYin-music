@@ -47,8 +47,22 @@ const sources = {
   // bd,
   xm,
 }
+// 内置在线播放取址已移除：仅保留搜索、榜单、歌单、歌词、封面等能力，播放由用户导入的自定义音源解析。
+const withoutBuiltinPlayback = sdk => {
+  if (!sdk || typeof sdk != 'object') return sdk
+  const { getMusicUrl: _removed, ...rest } = sdk
+  return rest
+}
+
 export default {
   ...sources,
+  bi: withoutBuiltinPlayback(bi),
+  kw: withoutBuiltinPlayback(kw),
+  kg: withoutBuiltinPlayback(kg),
+  tx: withoutBuiltinPlayback(tx),
+  wy: withoutBuiltinPlayback(wy),
+  mg: withoutBuiltinPlayback(mg),
+  xm: withoutBuiltinPlayback(xm),
   supportQuality,
 }
 
