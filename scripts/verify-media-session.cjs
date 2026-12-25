@@ -49,18 +49,33 @@ test('原生媒体会话：暂停预加载显示播放键，暂停进度不外�
   const probe = path.join(directory, 'MetadataStateProbe.java')
   fs.writeFileSync(probe, `class MetadataStateProbe {
     long actions = 3;
+    boolean favoriteEnabled, lyricsEnabled;
     Session session = new Session();
     static class PlaybackStateCompat {
       static final int STATE_NONE=0, STATE_STOPPED=1, STATE_PAUSED=2, STATE_PLAYING=3, STATE_BUFFERING=6, STATE_CONNECTING=8;
       static final long ACTION_PLAY=1, ACTION_PAUSE=2, ACTION_PLAY_PAUSE=4;
+      static class CustomAction {
+        String id;
+        int icon;
+        CustomAction(String value, int image) { id=value; icon=image; }
+        static class Builder {
+          String id; int icon;
+          Builder(String value, String title, int image) { id=value; icon=image; }
+          CustomAction build() { return new CustomAction(id, icon); }
+        }
+      }
       static class Builder {
-        int state; float speed; long actions;
+        int state; float speed; long actions; java.util.List<String> customActions=new java.util.ArrayList<>(); java.util.List<Integer> customActionIcons=new java.util.ArrayList<>();
         void setActions(long value) { actions=value; }
         void setState(int value, long position, float rate) { state=value; speed=rate; }
         void setBufferedPosition(long position) {}
+        void addCustomAction(CustomAction value) { customActions.add(value.id); customActionIcons.add(value.icon); }
         Builder build() { return this; }
       }
     }
+    static class R { static class drawable { static final int ic_favorite_outline=1, ic_lyrics=2, ic_favorite_filled_red=3, ic_lyrics_text_gray=4, ic_lyrics_text_white=5; } }
+    int getFavoriteIcon(){return favoriteEnabled ? R.drawable.ic_favorite_filled_red : R.drawable.ic_favorite_outline;}
+    int getLyricsIcon(){return lyricsEnabled ? R.drawable.ic_lyrics_text_gray : R.drawable.ic_lyrics_text_white;}
     static class ExoPlayback {
       int state;
       ExoPlayback(int value) {state=value;}
@@ -76,7 +91,16 @@ test('原生媒体会话：暂停预加载显示播放键，暂停进度不外�
         if(result.state != (state==8?2:state)) throw new AssertionError("Incorrect session state: "+state);
         if(result.speed != (state==3?1.5f:0f)) throw new AssertionError("Incorrect position extrapolation: "+state);
         if(result.actions != 7) throw new AssertionError("Missing transport capabilities");
+        if(!result.customActions.equals(java.util.Arrays.asList("luoyin.favorite", "luoyin.lyrics"))) throw new AssertionError("Missing notification actions: "+result.customActions);
       }
+      probe.favoriteEnabled = true;
+      probe.lyricsEnabled = true;
+      probe.updatePlaybackState(new ExoPlayback(3));
+      if (probe.session.result.customActionIcons.get(0) != R.drawable.ic_favorite_filled_red || probe.session.result.customActionIcons.get(1) != R.drawable.ic_lyrics_text_gray) throw new AssertionError("Enabled action icons were not selected");
+      probe.favoriteEnabled = false;
+      probe.lyricsEnabled = false;
+      probe.updatePlaybackState(new ExoPlayback(3));
+      if (probe.session.result.customActionIcons.get(0) != R.drawable.ic_favorite_outline || probe.session.result.customActionIcons.get(1) != R.drawable.ic_lyrics_text_white) throw new AssertionError("Disabled action icons were not selected");
       System.out.println("PASS: six native playback states");
     }
   }`)

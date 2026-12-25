@@ -112,6 +112,11 @@ test('原生返回绑定：焦点恢复重新绑定，弹窗/暂停撤销预览�
   }
   @interface NonNull {} @interface Nullable {} @interface RequiresApi { int value(); }
   class Bundle {}
+  class Intent { String getStringExtra(String key){return null;} void removeExtra(String key){} }
+  class SharedPreferences {
+    Editor edit(){return new Editor();}
+    static class Editor { Editor putString(String key,String value){return this;} boolean commit(){return true;} }
+  }
   class Build { static class VERSION { static int SDK_INT = 34; } }
   class BackEvent { float progress; BackEvent(float p) { progress=p; } float getProgress(){return progress;} int getSwipeEdge(){return 0;} }
   class BackEventCompat extends BackEvent { BackEventCompat(float p){super(p);} }
@@ -133,18 +138,23 @@ test('原生返回绑定：焦点恢复重新绑定，弹窗/暂停撤销预览�
   class MusicService { static int dismissals; static void onLastTaskDismissed(){dismissals++;} }
   class NavigationActivity {
     boolean finishing, changing;
+    static final int MODE_PRIVATE=0;
+    Intent intent=new Intent();
+    Intent getIntent(){return intent;} void setIntent(Intent value){intent=value;}
+    SharedPreferences getSharedPreferences(String name,int mode){return new SharedPreferences();}
     boolean isFinishing(){return finishing;} boolean isChangingConfigurations(){return changing;}
     ActivityManager manager = new ActivityManager();
     ActivityManager getSystemService(Class<ActivityManager> type){return manager;}
     protected void onStop(){} protected void onDestroy(){}
     boolean focus=true; Dispatcher dispatcher=new Dispatcher(); OnBackInvokedDispatcher platform=new OnBackInvokedDispatcher();
-    protected void onCreate(Bundle b){} protected void onResume(){} protected void onPause(){} public void onWindowFocusChanged(boolean focus){}
+    protected void onCreate(Bundle b){} public void onNewIntent(Intent intent){} protected void onResume(){} protected void onPause(){} public void onWindowFocusChanged(boolean focus){}
     boolean hasWindowFocus(){return focus;} Dispatcher getOnBackPressedDispatcher(){return dispatcher;}
     OnBackInvokedDispatcher getOnBackInvokedDispatcher(){return platform;} Object getApplication(){return new MainApplication();}
   }
   class BackView { float progress; void dispatchProgress(float p){progress=p;} }
   class GestureBarColor { static void installEdgeToEdge(Object activity){} static void refresh(Object activity){} }
   class MotionTrace { static void log(String message){} }
+  class LyricModule { static void dispatchNotificationAction(NavigationActivity activity,String action){} }
   class PlaybackDiagnostics { static void activity(MainActivity activity, String event){} }
   class MainApplication { MainApplication getReactNativeHost(){return this;} MainApplication getReactInstanceManager(){return this;} ReactContext getCurrentReactContext(){return new ReactContext();} }
   class WritableMap { String phase; void putString(String k,String v){phase=v;} void putDouble(String k,double v){} void putInt(String k,int v){} }

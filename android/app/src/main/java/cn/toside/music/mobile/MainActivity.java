@@ -1,6 +1,7 @@
 package cn.toside.music.mobile;
 
 import com.reactnativenavigation.NavigationActivity;
+import android.content.Intent;
 import android.app.ActivityManager;
 import com.guichaguri.trackplayer.service.MusicService;
 import android.os.Bundle;
@@ -20,8 +21,10 @@ import com.facebook.react.modules.core.DeviceEventManagerModule;
 import cn.toside.music.mobile.utils.SettingsBackViewManager.BackView;
 import cn.toside.music.mobile.utils.GestureBarColor;
 import cn.toside.music.mobile.utils.MotionTrace;
+import cn.toside.music.mobile.lyric.LyricModule;
 
 public class MainActivity extends NavigationActivity {
+  private static final String NOTIFICATION_ACTION_KEY = "cn.toside.music.mobile.notification_action";
   private OnBackPressedCallback settingsBack;
   private boolean settingsGesture = false;
   private BackView settingsBackView;
@@ -31,6 +34,7 @@ public class MainActivity extends NavigationActivity {
   @Override
   protected void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    dispatchNotificationAction(getIntent());
     GestureBarColor.installEdgeToEdge(this);
     // 复用现有 AndroidX 分发器；仅设置详情启用，其他页面仍交给 RNN。
     settingsBack = new OnBackPressedCallback(false) {
@@ -55,6 +59,21 @@ public class MainActivity extends NavigationActivity {
       }
     };
     getOnBackPressedDispatcher().addCallback(this, settingsBack);
+  }
+
+  @Override
+  public void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    dispatchNotificationAction(intent);
+  }
+
+  private void dispatchNotificationAction(Intent intent) {
+    if (intent == null) return;
+    String action = intent.getStringExtra(NOTIFICATION_ACTION_KEY);
+    if (action == null || action.isEmpty()) return;
+    intent.removeExtra(NOTIFICATION_ACTION_KEY);
+    LyricModule.dispatchNotificationAction(this, action);
   }
 
   private void updateSettingsBackEnabled() {
