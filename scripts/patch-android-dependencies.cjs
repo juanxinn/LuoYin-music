@@ -201,17 +201,20 @@ patch(musicService, '        super.onDestroy();',
   '        if (running.get() == this) running.clear();\n        super.onDestroy();')
 const musicServiceSourceBeforeDismissPatch = fs.readFileSync(path.join(__dirname, '..', 'node_modules', musicService), 'utf8')
 if (!musicServiceSourceBeforeDismissPatch.includes('public static void onLastTaskDismissed()')) {
-  patch(musicService, '    private void stopForTaskRemoval() {',
+  patch(musicService, '    @Override\n    public void onTaskRemoved(Intent rootIntent) {',
     `    private static java.lang.ref.WeakReference<MusicService> running = new java.lang.ref.WeakReference<>(null);
 
     public static void onLastTaskDismissed() {
         MusicService service = running.get();
         if (service == null || taskRemoved) return;
         service.trace("lastTaskDismissed");
-        service.stopForTaskRemoval();
+        service.destroy();
+        service.stopForeground(true);
+        service.stopSelf();
     }
 
-    private void stopForTaskRemoval() {`)
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {`)
 }
 patch(trackPlayerJava + 'service/MusicManager.java', '        this.stopWithApp = stopWithApp;',
   '        this.stopWithApp = stopWithApp;\n        service.trace("options");')
@@ -323,9 +326,17 @@ for (const name of trackPlayerTextActionResources) {
 
 const metadataFieldsSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8')
 if (!metadataFieldsSource.includes('private boolean favoriteEnabled = false, lyricsEnabled = false;')) {
-  patch(metadataManager,
-    '    private Action favoriteAction, lyricsAction;',
-    '    private Action favoriteAction, lyricsAction;\n    private boolean favoriteEnabled = false, lyricsEnabled = false;')
+  if (metadataFieldsSource.includes('private Action favoriteAction, lyricsAction;')) {
+    patch(metadataManager,
+      '    private Action favoriteAction, lyricsAction;',
+      '    private Action favoriteAction, lyricsAction;\n    private boolean favoriteEnabled = false, lyricsEnabled = false;')
+  } else {
+    patch(metadataManager,
+      '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;',
+      '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;\n' +
+      '    private Action favoriteAction, lyricsAction;\n' +
+      '    private boolean favoriteEnabled = false, lyricsEnabled = false;')
+  }
 }
 patch(metadataManager,
   '        this.manager = manager;\n\n        String channel = Utils.getNotificationChannel(service);',
@@ -371,10 +382,7 @@ patch(musicService,
         MusicService service = running.get();
         if (service == null || taskRemoved) return;
         service.trace("lastTaskDismissed");
-        service.stopForTaskRemoval();
-    }
-
-    private void stopForTaskRemoval() {`,
+        service.destroy();`,
   `    public static void updateNotificationActionStates(boolean favoriteEnabled, boolean lyricsEnabled) {
         MusicService service = running.get();
         if (service == null || service.handler == null) return;
@@ -387,10 +395,7 @@ patch(musicService,
         MusicService service = running.get();
         if (service == null || taskRemoved) return;
         service.trace("lastTaskDismissed");
-        service.stopForTaskRemoval();
-    }
-
-    private void stopForTaskRemoval() {`)
+        service.destroy();`)
 
 const buttonEvents = trackPlayerJava + 'service/metadata/ButtonEvents.java'
 patch(buttonEvents,
