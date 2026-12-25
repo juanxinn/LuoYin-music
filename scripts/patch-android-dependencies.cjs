@@ -311,10 +311,14 @@ for (const [name, content] of Object.entries(trackPlayerActionResources)) {
   const file = path.join(trackPlayerResourceDirectory, name)
   fs.writeFileSync(file, content + '\n')
 }
+const trackPlayerTextActionResourceDirectory = path.join(path.dirname(trackPlayerResourceDirectory), 'drawable-xxhdpi')
+fs.mkdirSync(trackPlayerTextActionResourceDirectory, { recursive: true })
 const trackPlayerTextActionResources = ['ic_lyrics_text_white.png', 'ic_lyrics_text_gray.png']
 for (const name of trackPlayerTextActionResources) {
   const sourceFile = path.join(__dirname, 'assets', 'notification-icons', name)
-  fs.writeFileSync(path.join(trackPlayerResourceDirectory, name), fs.readFileSync(sourceFile))
+  const legacyFile = path.join(trackPlayerResourceDirectory, name)
+  if (fs.existsSync(legacyFile)) fs.unlinkSync(legacyFile)
+  fs.writeFileSync(path.join(trackPlayerTextActionResourceDirectory, name), fs.readFileSync(sourceFile))
 }
 
 const metadataFieldsSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8')
