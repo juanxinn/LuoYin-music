@@ -311,6 +311,11 @@ for (const [name, content] of Object.entries(trackPlayerActionResources)) {
   const file = path.join(trackPlayerResourceDirectory, name)
   fs.writeFileSync(file, content + '\n')
 }
+const trackPlayerTextActionResources = ['ic_lyrics_text_white.png', 'ic_lyrics_text_gray.png']
+for (const name of trackPlayerTextActionResources) {
+  const sourceFile = path.join(__dirname, 'assets', 'notification-icons', name)
+  fs.writeFileSync(path.join(trackPlayerResourceDirectory, name), fs.readFileSync(sourceFile))
+}
 
 const metadataFieldsSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8')
 if (!metadataFieldsSource.includes('private boolean favoriteEnabled = false, lyricsEnabled = false;')) {
@@ -326,9 +331,7 @@ patch(metadataManager,
         lyricsEnabled = actionStates.getBoolean("lyrics_enabled", false);
 
         String channel = Utils.getNotificationChannel(service);`)
-patch(metadataManager,
-  '    public int getRatingType() {',
-  `    public void setAppActionStates(boolean favoriteEnabled, boolean lyricsEnabled) {
+const metadataActionStateMethods = `    public void setAppActionStates(boolean favoriteEnabled, boolean lyricsEnabled) {
         this.favoriteEnabled = favoriteEnabled;
         this.lyricsEnabled = lyricsEnabled;
         favoriteAction = createAppAction("收藏", "favorite", getFavoriteIcon(), 3101);
@@ -344,10 +347,21 @@ patch(metadataManager,
     }
 
     private int getLyricsIcon() {
-        return lyricsEnabled ? R.drawable.ic_lyrics_enabled : R.drawable.ic_lyrics_disabled;
+        return lyricsEnabled ? R.drawable.ic_lyrics_text_gray : R.drawable.ic_lyrics_text_white;
     }
-
-    public int getRatingType() {`)
+`
+let metadataMethodsSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8')
+const metadataActionStateMethodsStart = metadataMethodsSource.indexOf('    public void setAppActionStates(boolean favoriteEnabled, boolean lyricsEnabled) {')
+const metadataRatingTypeStart = metadataMethodsSource.indexOf('    public int getRatingType() {', metadataActionStateMethodsStart)
+if (metadataActionStateMethodsStart >= 0 && metadataRatingTypeStart >= 0) {
+  metadataMethodsSource = metadataMethodsSource.slice(0, metadataActionStateMethodsStart) + metadataActionStateMethods + metadataMethodsSource.slice(metadataRatingTypeStart)
+  fs.writeFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), metadataMethodsSource)
+} else if (metadataActionStateMethodsStart < 0 && metadataRatingTypeStart >= 0) {
+  metadataMethodsSource = metadataMethodsSource.slice(0, metadataRatingTypeStart) + metadataActionStateMethods + metadataMethodsSource.slice(metadataRatingTypeStart)
+  fs.writeFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), metadataMethodsSource)
+} else {
+  throw new Error('媒体动作状态方法锚点已变化，请重新检查补丁')
+}
 patch(musicService,
   `    public static void onLastTaskDismissed() {
         MusicService service = running.get();

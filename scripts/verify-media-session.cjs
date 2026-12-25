@@ -73,9 +73,9 @@ test('原生媒体会话：暂停预加载显示播放键，暂停进度不外�
         Builder build() { return this; }
       }
     }
-    static class R { static class drawable { static final int ic_favorite_outline=1, ic_lyrics=2, ic_favorite_filled_red=3, ic_lyrics_enabled=4, ic_lyrics_disabled=5; } }
+    static class R { static class drawable { static final int ic_favorite_outline=1, ic_lyrics=2, ic_favorite_filled_red=3, ic_lyrics_text_gray=4, ic_lyrics_text_white=5; } }
     int getFavoriteIcon(){return favoriteEnabled ? R.drawable.ic_favorite_filled_red : R.drawable.ic_favorite_outline;}
-    int getLyricsIcon(){return lyricsEnabled ? R.drawable.ic_lyrics_enabled : R.drawable.ic_lyrics_disabled;}
+    int getLyricsIcon(){return lyricsEnabled ? R.drawable.ic_lyrics_text_gray : R.drawable.ic_lyrics_text_white;}
     static class ExoPlayback {
       int state;
       ExoPlayback(int value) {state=value;}
@@ -96,11 +96,11 @@ test('原生媒体会话：暂停预加载显示播放键，暂停进度不外�
       probe.favoriteEnabled = true;
       probe.lyricsEnabled = true;
       probe.updatePlaybackState(new ExoPlayback(3));
-      if (probe.session.result.customActionIcons.get(0) != R.drawable.ic_favorite_filled_red || probe.session.result.customActionIcons.get(1) != R.drawable.ic_lyrics_enabled) throw new AssertionError("Enabled action icons were not selected");
+      if (probe.session.result.customActionIcons.get(0) != R.drawable.ic_favorite_filled_red || probe.session.result.customActionIcons.get(1) != R.drawable.ic_lyrics_text_gray) throw new AssertionError("Enabled action icons were not selected");
       probe.favoriteEnabled = false;
       probe.lyricsEnabled = false;
       probe.updatePlaybackState(new ExoPlayback(3));
-      if (probe.session.result.customActionIcons.get(0) != R.drawable.ic_favorite_outline || probe.session.result.customActionIcons.get(1) != R.drawable.ic_lyrics_disabled) throw new AssertionError("Disabled action icons were not selected");
+      if (probe.session.result.customActionIcons.get(0) != R.drawable.ic_favorite_outline || probe.session.result.customActionIcons.get(1) != R.drawable.ic_lyrics_text_white) throw new AssertionError("Disabled action icons were not selected");
       System.out.println("PASS: six native playback states");
     }
   }`)
