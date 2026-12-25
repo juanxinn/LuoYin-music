@@ -15,6 +15,7 @@ import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.LifecycleEventListener;
 import com.facebook.react.modules.core.DeviceEventManagerModule;
+import com.guichaguri.trackplayer.service.MusicService;
 
 public class LyricModule extends ReactContextBaseJavaModule implements LifecycleEventListener {
   private static volatile LyricModule activeModule;
@@ -146,6 +147,25 @@ public class LyricModule extends ReactContextBaseJavaModule implements Lifecycle
         promise.resolve(action);
       }
     });
+  }
+
+  @ReactMethod
+  public void setMediaActionState(String action, boolean enabled, Promise promise) {
+    if (!"favorite".equals(action) && !"lyrics".equals(action)) {
+      promise.reject("invalid_media_action", "Unsupported media action state");
+      return;
+    }
+    android.content.SharedPreferences preferences = reactContext.getSharedPreferences("luoyin_notification_actions", Context.MODE_PRIVATE);
+    boolean favoriteEnabled;
+    boolean lyricsEnabled;
+    synchronized (PENDING_ACTION_LOCK) {
+      String key = "favorite".equals(action) ? "favorite_enabled" : "lyrics_enabled";
+      preferences.edit().putBoolean(key, enabled).commit();
+      favoriteEnabled = preferences.getBoolean("favorite_enabled", false);
+      lyricsEnabled = preferences.getBoolean("lyrics_enabled", false);
+    }
+    MusicService.updateNotificationActionStates(favoriteEnabled, lyricsEnabled);
+    promise.resolve(null);
   }
 
   @ReactMethod

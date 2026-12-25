@@ -199,11 +199,10 @@ patch(musicService, '        super.onCreate();',
   '        super.onCreate();\n        running = new java.lang.ref.WeakReference<>(this);')
 patch(musicService, '        super.onDestroy();',
   '        if (running.get() == this) running.clear();\n        super.onDestroy();')
-patch(musicService, '        if (manager == null || manager.shouldStopWithApp()) {',
-  `        stopForTaskRemoval();
-    }
-
-    private static java.lang.ref.WeakReference<MusicService> running = new java.lang.ref.WeakReference<>(null);
+const musicServiceSourceBeforeDismissPatch = fs.readFileSync(path.join(__dirname, '..', 'node_modules', musicService), 'utf8')
+if (!musicServiceSourceBeforeDismissPatch.includes('public static void onLastTaskDismissed()')) {
+  patch(musicService, '    private void stopForTaskRemoval() {',
+    `    private static java.lang.ref.WeakReference<MusicService> running = new java.lang.ref.WeakReference<>(null);
 
     public static void onLastTaskDismissed() {
         MusicService service = running.get();
@@ -212,9 +211,8 @@ patch(musicService, '        if (manager == null || manager.shouldStopWithApp())
         service.stopForTaskRemoval();
     }
 
-    private void stopForTaskRemoval() {
-        if (taskRemoved && manager == null) return;
-        if (manager == null || manager.shouldStopWithApp()) {`)
+    private void stopForTaskRemoval() {`)
+}
 patch(trackPlayerJava + 'service/MusicManager.java', '        this.stopWithApp = stopWithApp;',
   '        this.stopWithApp = stopWithApp;\n        service.trace("options");')
 patch(trackPlayerJava + 'service/MusicManager.java', '        service.emit(MusicEvents.PLAYBACK_STATE, bundle);',
@@ -289,23 +287,92 @@ patch(metadataManager,
   '        updatePlayback(isPlaying);',
   '        updatePlayback(Utils.isPlaying(playback.getState()));')
 
-// Add the favorite and lyrics controls around the existing transport actions.
-// Native notification actions launch MainActivity with an action which the UI
-// runtime consumes after its player/list state is initialized.
+// Add stateful favorite and desktop-lyrics controls around the transport actions.
 const trackPlayerResourceDirectory = path.join(__dirname, '..', 'node_modules', 'react-native-track-player', 'android', 'src', 'main', 'res', 'drawable')
 fs.mkdirSync(trackPlayerResourceDirectory, { recursive: true })
 const trackPlayerActionResources = {
   'ic_favorite_outline.xml': `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
     <path android:fillColor="#FFFFFFFF" android:pathData="M20.84,4.61a5.5,5.5 0,0 0,-7.78 0L12,5.67 10.94,4.61a5.5,5.5 0,0 0,-7.78 7.78l1.06,1.06L12,21.23l7.78,-7.78 1.06,-1.06a5.5,5.5 0,0 0,0 -7.78zM19.42,10.97L12,18.39 4.58,10.97a3.5,3.5 0,1 1,4.95 -4.95L12,8.5l2.47,-2.48a3.5,3.5 0,1 1,4.95 4.95z" />
   </vector>`,
+  'ic_favorite_filled_red.xml': `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFF3B30" android:pathData="M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54z" />
+  </vector>`,
   'ic_lyrics.xml': `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M19,3H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM19,19H5V5h14v14zM7,7h10v2H7zM7,11h10v2H7zM7,15h6v2H7z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M18,3H6C4.9,3 4,3.9 4,5v14c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM18,19H6V5h12v14zM7,7h5v2H7zM7,11h4v2H7zM14,9V7h2V5h2v2h2v2h-2v3.5a2.5,2.5 0,1 1,-2 -2.45V9z" />
+  </vector>`,
+  'ic_lyrics_enabled.xml': `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FF9E9E9E" android:pathData="M18,3H6C4.9,3 4,3.9 4,5v14c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM18,19H6V5h12v14zM7,7h5v2H7zM7,11h4v2H7zM14,9V7h2V5h2v2h2v2h-2v3.5a2.5,2.5 0,1 1,-2 -2.45V9z" />
+  </vector>`,
+  'ic_lyrics_disabled.xml': `<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M18,3H6C4.9,3 4,3.9 4,5v14c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM18,19H6V5h12v14zM7,7h5v2H7zM7,11h4v2H7zM14,9V7h2V5h2v2h2v2h-2v3.5a2.5,2.5 0,1 1,-2 -2.45V9z" />
   </vector>`,
 }
 for (const [name, content] of Object.entries(trackPlayerActionResources)) {
   const file = path.join(trackPlayerResourceDirectory, name)
-  if (!fs.existsSync(file)) fs.writeFileSync(file, content + '\n')
+  fs.writeFileSync(file, content + '\n')
 }
+
+const metadataFieldsSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8')
+if (!metadataFieldsSource.includes('private boolean favoriteEnabled = false, lyricsEnabled = false;')) {
+  patch(metadataManager,
+    '    private Action favoriteAction, lyricsAction;',
+    '    private Action favoriteAction, lyricsAction;\n    private boolean favoriteEnabled = false, lyricsEnabled = false;')
+}
+patch(metadataManager,
+  '        this.manager = manager;\n\n        String channel = Utils.getNotificationChannel(service);',
+  `        this.manager = manager;
+        android.content.SharedPreferences actionStates = service.getSharedPreferences("luoyin_notification_actions", Context.MODE_PRIVATE);
+        favoriteEnabled = actionStates.getBoolean("favorite_enabled", false);
+        lyricsEnabled = actionStates.getBoolean("lyrics_enabled", false);
+
+        String channel = Utils.getNotificationChannel(service);`)
+patch(metadataManager,
+  '    public int getRatingType() {',
+  `    public void setAppActionStates(boolean favoriteEnabled, boolean lyricsEnabled) {
+        this.favoriteEnabled = favoriteEnabled;
+        this.lyricsEnabled = lyricsEnabled;
+        favoriteAction = createAppAction("收藏", "favorite", getFavoriteIcon(), 3101);
+        lyricsAction = createAppAction("词", "lyrics", getLyricsIcon(), 3102);
+        ExoPlayback playback = manager.getPlayback();
+        updatePlayback(playback != null && Utils.isPlaying(playback.getState()));
+        if (playback != null) updatePlaybackState(playback);
+        updateNotification();
+    }
+
+    private int getFavoriteIcon() {
+        return favoriteEnabled ? R.drawable.ic_favorite_filled_red : R.drawable.ic_favorite_outline;
+    }
+
+    private int getLyricsIcon() {
+        return lyricsEnabled ? R.drawable.ic_lyrics_enabled : R.drawable.ic_lyrics_disabled;
+    }
+
+    public int getRatingType() {`)
+patch(musicService,
+  `    public static void onLastTaskDismissed() {
+        MusicService service = running.get();
+        if (service == null || taskRemoved) return;
+        service.trace("lastTaskDismissed");
+        service.stopForTaskRemoval();
+    }
+
+    private void stopForTaskRemoval() {`,
+  `    public static void updateNotificationActionStates(boolean favoriteEnabled, boolean lyricsEnabled) {
+        MusicService service = running.get();
+        if (service == null || service.handler == null) return;
+        service.handler.post(() -> {
+            if (service.manager != null) service.manager.getMetadata().setAppActionStates(favoriteEnabled, lyricsEnabled);
+        });
+    }
+
+    public static void onLastTaskDismissed() {
+        MusicService service = running.get();
+        if (service == null || taskRemoved) return;
+        service.trace("lastTaskDismissed");
+        service.stopForTaskRemoval();
+    }
+
+    private void stopForTaskRemoval() {`)
 
 const buttonEvents = trackPlayerJava + 'service/metadata/ButtonEvents.java'
 patch(buttonEvents,
@@ -343,16 +410,25 @@ if (buttonSource.includes(legacyDirectButtonAction)) {
   patch(buttonEvents, '\n}', `\n${customButtonAction}\n}`)
 }
 
-patch(metadataManager,
-  '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;',
-  '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;\n' +
-  '    private Action favoriteAction, lyricsAction;')
-patch(metadataManager,
-  '            // Update the action mask for the compact view',
-  `            favoriteAction = createAppAction("收藏", "favorite", R.drawable.ic_favorite_outline, 3101);
-            lyricsAction = createAppAction("词", "lyrics", R.drawable.ic_lyrics, 3102);
-
-            // Update the action mask for the compact view`)
+const metadataActionFieldsSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8')
+if (!metadataActionFieldsSource.includes('private Action favoriteAction, lyricsAction;')) {
+  patch(metadataManager,
+    '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;',
+    '    private Action previousAction, rewindAction, playAction, pauseAction, stopAction, forwardAction, nextAction;\n' +
+    '    private Action favoriteAction, lyricsAction;')
+}
+const metadataSourceForActions = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8').replace(/\r\n/g, '\n')
+const legacyActionInitialization = `            favoriteAction = createAppAction("收藏", "favorite", R.drawable.ic_favorite_outline, 3101);
+            lyricsAction = createAppAction("词", "lyrics", R.drawable.ic_lyrics, 3102);`
+const statefulActionInitialization = `            favoriteAction = createAppAction("收藏", "favorite", getFavoriteIcon(), 3101);
+            lyricsAction = createAppAction("词", "lyrics", getLyricsIcon(), 3102);`
+if (metadataSourceForActions.includes(legacyActionInitialization)) {
+  patch(metadataManager, legacyActionInitialization, statefulActionInitialization)
+} else if (!metadataSourceForActions.includes('favoriteAction = createAppAction(')) {
+  patch(metadataManager,
+    '            // Update the action mask for the compact view',
+    `${statefulActionInitialization}\n\n            // Update the action mask for the compact view`)
+}
 patch(metadataManager,
   '        addAction(previousAction, PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS, compact);',
   `        if (favoriteAction != null) builder.addAction(favoriteAction);
@@ -361,13 +437,19 @@ patch(metadataManager,
   '        addAction(nextAction, PlaybackStateCompat.ACTION_SKIP_TO_NEXT, compact);',
   `        addAction(nextAction, PlaybackStateCompat.ACTION_SKIP_TO_NEXT, compact);
         if (lyricsAction != null) builder.addAction(lyricsAction);`)
-patch(metadataManager,
-  '        pb.setBufferedPosition(playback.getBufferedPosition());',
-  `        pb.setBufferedPosition(playback.getBufferedPosition());
+const statefulPlaybackActions = `
         pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
-                "luoyin.favorite", "收藏", R.drawable.ic_favorite_outline).build());
+                "luoyin.favorite", "收藏", getFavoriteIcon()).build());
         pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(
-                "luoyin.lyrics", "词", R.drawable.ic_lyrics).build());`)
+                "luoyin.lyrics", "词", getLyricsIcon()).build());`
+let playbackActionSource = fs.readFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), 'utf8')
+const updatePlaybackStateStart = playbackActionSource.indexOf('    private void updatePlaybackState(')
+const updatePlaybackStateEnd = playbackActionSource.indexOf('        session.setPlaybackState(pb.build());', updatePlaybackStateStart)
+if (updatePlaybackStateStart < 0 || updatePlaybackStateEnd < 0) throw new Error('媒体会话动作状态锚点已变化，请重新检查补丁')
+let updatePlaybackStateSource = playbackActionSource.slice(updatePlaybackStateStart, updatePlaybackStateEnd)
+updatePlaybackStateSource = updatePlaybackStateSource.replace(/^[ \t]*pb\.addCustomAction\(new PlaybackStateCompat\.CustomAction\.Builder\(\r?\n[ \t]*"luoyin\.(?:favorite|lyrics)", "[^"]+", .*?\)\.build\(\)\);\r?\n/gm, '')
+playbackActionSource = playbackActionSource.slice(0, updatePlaybackStateStart) + updatePlaybackStateSource + statefulPlaybackActions + '\n' + playbackActionSource.slice(updatePlaybackStateEnd)
+fs.writeFileSync(path.join(__dirname, '..', 'node_modules', metadataManager), playbackActionSource)
 const metadataPath = path.join(__dirname, '..', 'node_modules', metadataManager)
 const legacyAppAction = `    private Action createAppAction(String title, String action, int icon, int requestCode) {
         Intent intent = service.getPackageManager().getLaunchIntentForPackage(service.getPackageName());
@@ -396,10 +478,13 @@ const broadcastAppAction = `    private Action createAppAction(String title, Str
 let metadataSource = fs.readFileSync(metadataPath, 'utf8').replace(/\r\n/g, '\n')
 if (!metadataSource.includes(broadcastAppAction)) {
   if (metadataSource.includes(classAppAction)) patch(metadataManager, classAppAction, broadcastAppAction)
-  else if (metadataSource.includes(legacyAppAction)) patch(metadataManager, legacyAppAction, broadcastAppAction)
-  else patch(metadataManager,
-    '    private Action createAction(List<Integer> caps, long action, String title, int icon) {',
-    `${broadcastAppAction}\n\n    private Action createAction(List<Integer> caps, long action, String title, int icon) {`)
+  else if (metadataSource.includes(legacyAppAction)) {
+    patch(metadataManager, legacyAppAction, broadcastAppAction)
+  } else {
+    patch(metadataManager,
+      '    private Action createAction(List<Integer> caps, long action, String title, int icon) {',
+      `${broadcastAppAction}\n\n    private Action createAction(List<Integer> caps, long action, String title, int icon) {`)
+  }
 } else if (metadataSource.includes(legacyAppAction)) {
   patch(metadataManager, legacyAppAction, '', true)
 }

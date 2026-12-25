@@ -1,7 +1,8 @@
 import { NativeEventEmitter, NativeModules } from 'react-native'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
-import { toggleLocalFavorite } from '@/core/localFavorite'
+import { getFavoriteListId, toggleLocalFavorite } from '@/core/localFavorite'
+import { getListMusics } from '@/utils/data'
 import { checkDesktopLyricOverlayPermission, hideDesktopLyric, showDesktopLyric } from '@/core/desktopLyric'
 import { updateSetting } from '@/core/common'
 import { toast } from '@/utils/tools'
@@ -13,7 +14,36 @@ let ready = false
 let listenerRegistered = false
 let processingActions = false
 let pendingActionRead = Promise.resolve()
+let favoriteSyncSequence = 0
 const favoriteState = { pending: false }
+
+const getCurrentMusicInfo = () => {
+  const current = playerState.playMusicInfo.musicInfo
+  if (!current) return null
+  return 'progress' in current ? current.metadata.musicInfo : current
+}
+
+const setMediaActionState = async(action: 'favorite' | 'lyrics', enabled: boolean) => {
+  try {
+    await LyricModule.setMediaActionState(action, enabled)
+  } catch {}
+}
+
+const syncFavoriteActionState = async() => {
+  const sequence = ++favoriteSyncSequence
+  const musicInfo = getCurrentMusicInfo()
+  if (!musicInfo) {
+    await setMediaActionState('favorite', false)
+    return
+  }
+  try {
+    const favorites = await getListMusics(getFavoriteListId())
+    if (sequence != favoriteSyncSequence) return
+    const current = getCurrentMusicInfo()
+    if (!current || current.id != musicInfo.id || current.source != musicInfo.source) return
+    await setMediaActionState('favorite', favorites.some(music => music.id == musicInfo.id))
+  } catch {}
+}
 
 const handleNotificationAction = async(action: string) => {
   if (action == 'favorite') {
@@ -27,6 +57,7 @@ const handleNotificationAction = async(action: string) => {
     favoriteState.pending = true
     try {
       const saved = await toggleLocalFavorite(musicInfo)
+      await setMediaActionState('favorite', saved)
       toast(global.i18n.t(saved ? 'favorite_saved' : 'favorite_removed'))
     } catch {
       toast(global.i18n.t('favorite_default_failed'))
@@ -41,6 +72,7 @@ const handleNotificationAction = async(action: string) => {
     if (settingState.setting['desktopLyric.enable']) {
       await hideDesktopLyric()
       updateSetting({ 'desktopLyric.enable': false })
+      await setMediaActionState('lyrics', false)
       return
     }
     try {
@@ -51,6 +83,7 @@ const handleNotificationAction = async(action: string) => {
     }
     await showDesktopLyric()
     updateSetting({ 'desktopLyric.enable': true })
+    await setMediaActionState('lyrics', true)
   } catch {
     toast(global.i18n.t('desktop_lyric_enable_failed'))
   }
@@ -88,10 +121,19 @@ export const initNotificationActionListener = () => {
   emitter.addListener(ACTION_EVENT, () => {
     void consumePendingActions()
   })
+  global.state_event.on('playMusicInfoChanged', () => { void syncFavoriteActionState() })
+  global.app_event.on('myListMusicUpdate', () => { void syncFavoriteActionState() })
+  global.state_event.on('mylistUpdated', () => { void syncFavoriteActionState() })
+  global.state_event.on('configUpdated', (keys) => {
+    if (keys.includes('list.favoriteTargetId')) void syncFavoriteActionState()
+    if (keys.includes('desktopLyric.enable')) void setMediaActionState('lyrics', settingState.setting['desktopLyric.enable'])
+  })
 }
 
 export const flushPendingNotificationActions = async() => {
   await consumePendingActions()
   ready = true
+  void syncFavoriteActionState()
+  void setMediaActionState('lyrics', settingState.setting['desktopLyric.enable'])
   void drainActions()
 }
