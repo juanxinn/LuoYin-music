@@ -266,6 +266,8 @@ export const getPlayQuality = (highQuality: LX.Quality, musicInfo: LX.Music.Musi
 const getApiMusicUrl = async(musicInfo: LX.Music.MusicInfoOnline, quality: LX.Quality, isRefresh: boolean, signal?: AbortSignal, providerScope: UserApiProviderScope = 'all', allowQualityFallback = settingState.setting['player.autoQualityFallback']) => {
   if (signal?.aborted) throw new Error(requestMsg.cancelRequest)
   if (isCustomApiSource()) return resolveCustomMusicUrl(musicInfo, quality, isRefresh, signal, providerScope, allowQualityFallback)
+  // 内置在线播放取址已移除，播放需由用户导入并启用的自定义音源解析。
+  if (!musicSdk[musicInfo.source]?.getMusicUrl) throw new Error('内置在线播放已移除，请在设置中导入并启用自定义音源')
   if (!await withTimeout(global.lx.apiInitPromise[0], URL_TIMEOUT_MS, requestMsg.timeout, { signal })) throw new Error('source init failed')
   if (!assertApiSupport(musicInfo.source)) throw new Error('source not supported by current API')
 
